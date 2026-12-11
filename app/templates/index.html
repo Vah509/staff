@@ -8,6 +8,8 @@
 </head>
 <body class="container py-4">
   <h1 class="h4">PDF Extractor {{ version }}</h1>
-  <p>Репозиторий и автоматизация работают.</p>
+  <p>База данных ({{ db.engine }}):
+    {% if db.ok %}<span class="text-success">подключена</span>
+    {% else %}<span class="text-danger">ошибка: {{ db.error }}</span>{% endif %}</p>
 </body>
 </html>
