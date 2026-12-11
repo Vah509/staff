@@ -1,12 +1,16 @@
+import os
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
 
+from app.auth import AuthMiddleware, router as auth_router
 from app.database import db_status, init_db
 
-APP_VERSION = "v2"
+APP_VERSION = "v4"
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
@@ -21,6 +25,22 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="PDF Extractor", lifespan=lifespan)
 
+_secret = os.environ.get("SESSION_SECRET")
+if not _secret:
+    print("SESSION_SECRET не задан: сессии сбросятся при перезапуске")
+    _secret = secrets.token_hex(32)
+
+# Порядок важен: последний добавленный слой внешний, сессия должна быть снаружи AuthMiddleware.
+app.add_middleware(AuthMiddleware)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=_secret,
+    max_age=30 * 24 * 3600,
+    same_site="lax",
+    https_only=os.environ.get("COOKIE_SECURE", "1") != "0",
+)
+app.include_router(auth_router)
+
 
 @app.get("/health")
 def health():
@@ -34,4 +54,5 @@ def health_db():
 
 @app.get("/")
 def index(request: Request):
-    return templates.TemplateResponse(request, "index.html", {"version": APP_VERSION, "db": db_status()})
+    ctx = {"version": APP_VERSION, "db": db_status(), "email": request.session.get("email")}
+    return templates.TemplateResponse(request, "index.html", ctx)

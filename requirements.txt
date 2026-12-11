@@ -5,3 +5,6 @@ python-multipart==0.0.32
 pytest
 sqlmodel==0.0.39
 psycopg2-binary==2.9.10
+authlib
+httpx
+itsdangerous

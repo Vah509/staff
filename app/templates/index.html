@@ -11,5 +11,6 @@
   <p>База данных ({{ db.engine }}):
     {% if db.ok %}<span class="text-success">подключена</span>
     {% else %}<span class="text-danger">ошибка: {{ db.error }}</span>{% endif %}</p>
+  <form method="post" action="/logout"><span class="me-2">{{ email }}</span><button class="btn btn-sm btn-outline-secondary">Выйти</button></form>
 </body>
 </html>
