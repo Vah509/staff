@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.db
+.env
+data/
+# Реальные документы не должны попасть в репозиторий.
+*.pdf
+*.xlsx
+*.jpg
+*.jpeg
+*.png
+!tests/samples/*.pdf
+!templates_xlsx/*.xlsx
