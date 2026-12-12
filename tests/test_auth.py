@@ -10,6 +10,7 @@ def client():
 
 def test_health_is_open():
     assert client().get("/health").status_code == 200
+    assert client().get("/privacy").status_code == 200
 
 
 def test_pages_closed_without_login():

@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
 
-OPEN_PATHS = {"/health", "/login", "/login/local", "/auth/google", "/auth/callback"}
+OPEN_PATHS = {"/health", "/privacy", "/login", "/login/local", "/auth/google", "/auth/callback"}
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 router = APIRouter()
 

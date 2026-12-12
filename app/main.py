@@ -10,7 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.auth import AuthMiddleware, router as auth_router
 from app.database import db_status, init_db
 
-APP_VERSION = "v4"
+APP_VERSION = "v4.1"
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
@@ -50,6 +50,11 @@ def health():
 @app.get("/health/db")
 def health_db():
     return db_status()
+
+
+@app.get("/privacy")
+def privacy(request: Request):
+    return templates.TemplateResponse(request, "privacy.html", {})
 
 
 @app.get("/")
