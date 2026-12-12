@@ -2,13 +2,14 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth import AuthMiddleware, router as auth_router
 from app.database import db_status, init_db
 from app.drive import router as drive_router
-from app.ui import templates
+from app.ui import is_test, templates
 
 
 
@@ -21,7 +22,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="PDF Extractor", lifespan=lifespan)
+app = FastAPI(title="Staff", lifespan=lifespan)
 
 _secret = os.environ.get("SESSION_SECRET")
 if not _secret:
@@ -49,6 +50,12 @@ def health():
 @app.get("/health/db")
 def health_db():
     return db_status()
+
+
+@app.post("/mode")
+def toggle_mode(request: Request, back: str = Form("/")):
+    request.session["test"] = not is_test(request)
+    return RedirectResponse(back if back in ("/", "/drive") else "/drive", status_code=303)
 
 
 @app.get("/privacy")

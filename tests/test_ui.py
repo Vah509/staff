@@ -23,4 +23,13 @@ def test_menu_version_and_deploy_time(monkeypatch, tmp_path):
     for path in ("/", "/drive"):
         html = c.get(path).text
         assert "Google Диск" in html and "Вийти" in html
-        assert ui.APP_VERSION in html and "01.01.2026 02:00" in html
+        assert ui.APP_VERSION in html and "2026-01-01T00:00:00+00:00" in html
+
+
+def test_test_mode_toggle(monkeypatch):
+    monkeypatch.setenv("LOCAL_PASSWORD", "pw")
+    c = TestClient(app)
+    c.post("/login/local", data={"password": "pw"})
+    assert "Тест ✓" in c.get("/").text
+    assert "Тест вимк." in c.post("/mode", data={"back": "/"}).text
+    assert "Тест ✓" in c.post("/mode", data={"back": "https://example.com"}).text
