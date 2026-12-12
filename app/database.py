@@ -23,6 +23,8 @@ engine = create_engine(
 
 def init_db() -> None:
     """Создаёт отсутствующие таблицы (модели подключаются импортом до вызова)."""
+    from app import models  # noqa: F401  (регистрирует таблицы)
+
     SQLModel.metadata.create_all(engine)
 
 

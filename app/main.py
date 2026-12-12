@@ -9,8 +9,9 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth import AuthMiddleware, router as auth_router
 from app.database import db_status, init_db
+from app.drive import router as drive_router
 
-APP_VERSION = "v4.1"
+APP_VERSION = "v5"
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
@@ -40,6 +41,7 @@ app.add_middleware(
     https_only=os.environ.get("COOKIE_SECURE", "1") != "0",
 )
 app.include_router(auth_router)
+app.include_router(drive_router)
 
 
 @app.get("/health")
