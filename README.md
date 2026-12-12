@@ -17,3 +17,6 @@
 
 ## Локальный запуск
 `pip install -r requirements.txt`, затем `uvicorn app.main:app`.
+
+## Документация
+Начинать с `START_HERE.md`, состояние и следующий шаг: `docs/HANDOFF.md`, оглавление: `docs/README.md`.
