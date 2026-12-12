@@ -10,6 +10,7 @@ from app.auth import AuthMiddleware, router as auth_router
 from app.database import db_status, init_db
 from app.drive import router as drive_router
 from app.ui import is_test, templates
+from app.upload import router as upload_router
 
 
 
@@ -40,6 +41,7 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(drive_router)
+app.include_router(upload_router)
 
 
 @app.get("/health")
@@ -55,7 +57,7 @@ def health_db():
 @app.post("/mode")
 def toggle_mode(request: Request, back: str = Form("/")):
     request.session["test"] = not is_test(request)
-    return RedirectResponse(back if back in ("/", "/drive") else "/drive", status_code=303)
+    return RedirectResponse(back if back in ("/", "/upload", "/drive") else "/drive", status_code=303)
 
 
 @app.get("/privacy")

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Завантаження{% endblock %}
+{% block content %}
+<h1 class="h4">Завантаження</h1>
+<div class="alert py-2 {{ 'alert-warning' if test else 'alert-danger' }}">Файли підуть у: <strong>{{ "Тест / Входящие" if test else "РОБОЧУ папку «Входящие»" }}</strong></div>
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+{% if done %}<div class="alert alert-success">Завантажено: {{ done | length }}</div>{% endif %}
+{% for name, reason in failed %}<div class="alert alert-warning py-2 text-break">{{ name }}: {{ reason }}</div>{% endfor %}
+<form method="post" action="/upload" enctype="multipart/form-data" id="up">
+  <input type="hidden" name="mode" value="{{ 'test' if test else 'work' }}">
+  <label class="form-label" for="files">Оберіть PDF-файли (можна кілька) або перетягніть їх на поле</label>
+  <input class="form-control form-control-lg py-4 mb-3" type="file" id="files" name="files" accept="application/pdf,.pdf" multiple required>
+  <button class="btn btn-primary btn-lg w-100">Завантажити</button>
+</form>
+<h2 class="h6 mt-4">Чекають на розбір: {{ waiting | length }}</h2>
+<ul class="list-group">{% for name in waiting %}<li class="list-group-item text-break">{{ name }}</li>{% endfor %}</ul>
+<script>
+  document.getElementById("up").addEventListener("submit", e => {
+    const b = e.target.querySelector("button"); b.disabled = true; b.textContent = "Завантажую…";
+  });
+</script>
+{% endblock %}
