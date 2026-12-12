@@ -9,3 +9,4 @@ authlib
 httpx
 itsdangerous
 cryptography
+tzdata

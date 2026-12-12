@@ -1,18 +1,15 @@
 import os
 import secrets
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth import AuthMiddleware, router as auth_router
 from app.database import db_status, init_db
 from app.drive import router as drive_router
+from app.ui import templates
 
-APP_VERSION = "v5"
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
 @asynccontextmanager
@@ -61,5 +58,5 @@ def privacy(request: Request):
 
 @app.get("/")
 def index(request: Request):
-    ctx = {"version": APP_VERSION, "db": db_status(), "email": request.session.get("email")}
+    ctx = {"db": db_status(), "email": request.session.get("email")}
     return templates.TemplateResponse(request, "index.html", ctx)

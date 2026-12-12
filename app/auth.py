@@ -2,16 +2,15 @@
 # Закрыто всё, кроме OPEN_PATHS. Пускаем только адреса из ALLOWED_EMAILS.
 import os
 import secrets
-from pathlib import Path
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app.ui import templates
+
 OPEN_PATHS = {"/health", "/privacy", "/login", "/login/local", "/auth/google", "/auth/callback"}
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 router = APIRouter()
 
 oauth = OAuth()

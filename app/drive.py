@@ -1,23 +1,22 @@
 """Подключение Google Диска проектного аккаунта и проверка рабочей папки."""
 import os
 from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
 from sqlmodel import Session
 
 from app.auth import oauth
 from app.crypto import decrypt, encrypt
 from app.database import engine
 from app.models import DriveAuth
-from app.sources.base import ensure_folder
+from app.sources.base import Source, ensure_folder
 from app.sources.gdrive import FOLDER_MIME, DriveAuthError, DriveError, GoogleDriveSource
+from app.ui import templates
 
 SCOPE = "openid email https://www.googleapis.com/auth/drive"
 SUBFOLDERS = ["Входящие", "Обработано", "Ошибки", "Отчёты"]
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+TEST_FOLDER = "Тест"
 router = APIRouter(prefix="/drive")
 
 if os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET"):
@@ -50,6 +49,12 @@ def load_auth() -> tuple[str, str] | None:
             return (row.account_email, decrypt(row.refresh_token_enc)) if row else None
     except Exception:  # нет таблицы или сменился ключ шифрования: считаем, что не подключено
         return None
+
+
+def prepare_folders(source: Source, root: str) -> dict[str, dict[str, str]]:
+    """Рабочие и тестовые подпапки; повторный вызов ничего не дублирует."""
+    trees = {"work": root, "test": ensure_folder(source, root, TEST_FOLDER)}
+    return {mode: {n: ensure_folder(source, top, n) for n in SUBFOLDERS} for mode, top in trees.items()}
 
 
 def get_source() -> GoogleDriveSource | None:
@@ -125,13 +130,13 @@ def drive_setup(request: Request):
         info = source.get_file(root)
         if info.get("mimeType") != FOLDER_MIME or info.get("trashed"):
             return _page(request, msg="badroot")
-        folders = {name: ensure_folder(source, root, name) for name in SUBFOLDERS}
-        inbox = [f for f in source.list(folders["Входящие"]) if not f.is_folder]
+        folders = prepare_folders(source, root)
+        inbox = {m: sum(not f.is_folder for f in source.list(ids["Входящие"])) for m, ids in folders.items()}
     except DriveAuthError:
         return _page(request, msg="reauth")
     except DriveError as err:
         return _page(request, msg="error", detail=str(err))
-    return _page(request, msg="ok", result={"root": info["name"], "folders": list(folders), "inbox": len(inbox)})
+    return _page(request, msg="ok", result={"root": info["name"], "folders": SUBFOLDERS, "test": TEST_FOLDER, "inbox": inbox})
 
 
 @router.post("/disconnect")
