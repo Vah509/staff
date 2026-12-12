@@ -5,6 +5,7 @@
 <div class="alert py-2 {{ 'alert-warning' if test else 'alert-danger' }}">Файли підуть у: <strong>{{ "Тест / Входящие" if test else "РОБОЧУ папку «Входящие»" }}</strong></div>
 {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
 {% if done %}<div class="alert alert-success">Завантажено: {{ done | length }}</div>{% endif %}
+{% for old, new in renamed %}<div class="alert alert-info py-2 text-break">{{ old }}: така назва вже є, збережено як «{{ new }}»</div>{% endfor %}
 {% for name, reason in failed %}<div class="alert alert-warning py-2 text-break">{{ name }}: {{ reason }}</div>{% endfor %}
 <form method="post" action="/upload" enctype="multipart/form-data" id="up">
   <input type="hidden" name="mode" value="{{ 'test' if test else 'work' }}">

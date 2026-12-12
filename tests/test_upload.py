@@ -30,3 +30,13 @@ def test_upload_goes_to_test_or_work_folder(monkeypatch, tmp_path):
 def test_upload_closed_without_login():
     c = TestClient(app, follow_redirects=False)
     assert c.post("/upload", data={"mode": "test"}, files=[PDF]).status_code == 303
+
+
+def test_same_name_gets_index(monkeypatch, tmp_path):
+    c = client(monkeypatch, tmp_path)
+    c.post("/upload", data={"mode": "test"}, files=[PDF, PDF])
+    html = c.post("/upload", data={"mode": "test"}, files=[PDF]).text
+    names = sorted(p.name for p in (tmp_path / "Тест" / "Входящие").iterdir())
+    assert names == ["a (1).pdf", "a (2).pdf", "a.pdf"]
+    assert "збережено як «a (2).pdf»" in html
+    assert upload.free_name("A.pdf", {"a.pdf"}) == "A (1).pdf"

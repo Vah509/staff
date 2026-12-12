@@ -1,5 +1,6 @@
 """Загрузка PDF во «Входящие»: рабочие или тестовые, по переключателю в шапке."""
 import os
+from pathlib import PurePath
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 
@@ -26,8 +27,17 @@ def check_pdf(name: str, data: bytes) -> str | None:
     return None
 
 
+def free_name(name: str, taken: set[str]) -> str:
+    """Имя, которого ещё нет в папке: «a.pdf», «a (1).pdf»… Регистр не учитываем (Windows)."""
+    path, result, n = PurePath(name), name, 1
+    while result.casefold() in taken:
+        result = f"{path.stem} ({n}){path.suffix}"
+        n += 1
+    return result
+
+
 def _page(request: Request, test: bool, files: list[UploadFile] = ()):
-    done, failed, waiting, error = [], [], [], ""
+    done, renamed, failed, waiting, error = [], [], [], [], ""
     source = get_source()
     root = os.environ.get("DRIVE_ROOT_FOLDER_ID", "").strip()
     if source is None or not root:
@@ -35,20 +45,25 @@ def _page(request: Request, test: bool, files: list[UploadFile] = ()):
     else:
         try:
             inbox = inbox_folder(source, root, test)
+            taken = {x.name.casefold() for x in source.list(inbox)} if files else set()
             for f in files:
                 data = f.file.read(MAX_SIZE + 1)
                 reason = check_pdf(f.filename or "", data)
                 if reason:
                     failed.append((f.filename, reason))
                 else:
-                    source.upload(inbox, f.filename, data, "application/pdf")
-                    done.append(f.filename)
+                    name = free_name(f.filename, taken)
+                    source.upload(inbox, name, data, "application/pdf")
+                    taken.add(name.casefold())
+                    done.append(name)
+                    if name != f.filename:
+                        renamed.append((f.filename, name))
             waiting = sorted(x.name for x in source.list(inbox) if not x.is_folder)
         except DriveAuthError:
             error = "Доступ до Диска минув. Відкрийте «Google Диск» і натисніть «Підключити знову»."
         except DriveError as err:
             error = f"Помилка Диска: {err}"
-    ctx = {"test": test, "done": done, "failed": failed, "waiting": waiting, "error": error}
+    ctx = {"test": test, "done": done, "renamed": renamed, "failed": failed, "waiting": waiting, "error": error}
     return templates.TemplateResponse(request, "upload.html", ctx)
 
 
