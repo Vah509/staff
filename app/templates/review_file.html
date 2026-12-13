@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Розбір файлу{% endblock %}
-{% block width %}1200px{% endblock %}
+{% block width %}1700px{% endblock %}
+{% from "_groups.html" import grouped %}
 {% block content %}
 {% if msg %}<div class="alert alert-success py-2 text-break">{{ msg }}</div>{% endif %}
 <div class="alert py-2 text-break {{ 'alert-warning' if test else 'alert-danger' }}">{{ "Тест" if test else "РОБОЧА папка" }} · залишилось {{ queue | length }} · <strong>{{ file.name }}</strong></div>
 {% for e in errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
 <div class="row g-3">
-  <form class="col-lg-6" method="post" action="/review/file">
+  <form class="col-lg-7" method="post" action="/review/file">
     <input type="hidden" name="mode" value="{{ 'test' if test else 'work' }}">
     {% for i in queue %}<input type="hidden" name="id" value="{{ i }}">{% endfor %}
     {% if parsed %}
@@ -18,28 +19,30 @@
         {% for value, label, text in [("new", "з документа", c.new), ("keep", "залишити поточне", c.old)] %}<label class="d-block"><input type="radio" class="form-check-input me-1" name="pick_{{ c.key }}" value="{{ value }}" {{ "checked" if form.get("pick_" ~ c.key, c.default) == value }}>{{ label }}: {{ shown(c.key, text) or "—" }}</label>{% endfor %}</div>{% endfor %}
       {% if parsed.new_fields %}<div class="alert alert-info">Нові поля: {% for k in parsed.new_fields %}{{ k }} = {{ parsed.fields[k] }}; {% endfor %}</div>{% endif %}
       {% if parsed.missing_fields %}<div class="alert alert-warning">Не знайдено: {{ parsed.missing_fields | join(", ") }}</div>{% endif %}
-      {% for key, title, value in inputs %}
-      <label class="form-label small text-muted mb-0" for="{{ key }}">{{ title }}</label>
-      <input class="form-control mb-2" id="{{ key }}" name="{{ key }}" value="{{ value }}">
-      {% endfor %}
+      {% set data = {} %}{% for key, title, value in inputs %}{% set _ = data.update({key: value}) %}{% endfor %}
+      {% macro cell(k) %}<label class="form-label small text-muted mb-0" for="{{ k }}">{{ titles[k] }}</label>
+      <input class="form-control form-control-sm" id="{{ k }}" name="{{ k }}" value="{{ data[k] }}">{% endmacro %}
+      {{ grouped(data.keys() | list, cell) }}
+      <div class="d-flex flex-wrap gap-4 align-items-center">
       {% for field, title, options in [("composition", "Склад", ["рядовий", "офіцер"]), ("army", "Служив в армії", ["так", "ні"])] %}
-      <fieldset class="my-3"><legend class="fs-6 fw-bold">{{ title }}</legend>
+      <fieldset class="my-2"><span class="fw-bold me-3">{{ title }}:</span>
         {% for o in options %}<label class="me-4"><input type="radio" class="form-check-input me-1" name="{{ field }}" value="{{ o }}" {{ "checked" if form.get(field) == o }}>{{ o }}</label>{% endfor %}
       </fieldset>
       {% endfor %}
-      {% if warnings or conflicts %}<label class="d-block mb-2"><input type="checkbox" class="form-check-input me-2" name="checked">Перевірено</label>{% endif %}
-      <div class="d-grid gap-2">
-        {% if state == "copy" %}<button class="btn btn-warning btn-lg" name="action" value="duplicate">У «Дублікати»</button>
-        {% else %}<button class="btn btn-success btn-lg" name="action" value="confirm">Підтвердити</button>{% endif %}
+      {% if warnings or conflicts %}<label><input type="checkbox" class="form-check-input me-2" name="checked">Перевірено</label>{% endif %}
+      </div>
+      <div class="d-flex flex-wrap gap-2 sticky-bottom bg-body border-top py-2">
+        {% if state == "copy" %}<button class="btn btn-warning px-5" name="action" value="duplicate">У «Дублікати»</button>
+        {% else %}<button class="btn btn-success px-5" name="action" value="confirm">Підтвердити</button>{% endif %}
         <button class="btn btn-outline-danger" name="action" value="reject">Відхилити</button>
     {% else %}
-      <div class="d-grid gap-2">
+      <div class="d-flex flex-wrap gap-2 sticky-bottom bg-body border-top py-2">
         <button class="btn btn-warning" name="action" value="error">У «Ошибки»</button>
     {% endif %}
         <button class="btn btn-link" name="action" value="skip">Пропустити</button>
       </div>
   </form>
-  <div class="col-lg-6 order-first order-lg-last">
+  <div class="col-lg-5 order-first order-lg-last">
     <a class="btn btn-outline-primary w-100 mb-2" target="_blank" href="/review/pdf?id={{ file.id | urlencode }}">Відкрити PDF</a>
     <iframe class="d-none d-lg-block w-100 border sticky-top" style="height: 90vh" title="PDF" src="/review/pdf?id={{ file.id | urlencode }}"></iframe>
   </div>

@@ -1,0 +1,10 @@
+{# Поля группами; cell(key) рисует содержимое одной ячейки #}
+{% macro grouped(keys, cell) %}
+{% for title, fields in groups %}
+  {% set visible = fields | selectattr("0", "in", keys) | list %}
+  {% if visible %}<section class="card mb-2"><div class="card-header py-1 small fw-bold">{{ title }}</div>
+  <div class="card-body py-2"><div class="row g-2">
+    {% for key, width in visible %}<div class="col-{{ 6 if width <= 4 else 12 }} col-md-{{ width }} text-break">{{ cell(key) }}</div>{% endfor %}
+  </div></div></section>{% endif %}
+{% endfor %}
+{% endmacro %}

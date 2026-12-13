@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
-APP_VERSION = "v13"
+APP_VERSION = "v14"
 # Файл пишется при сборке образа (Dockerfile); локально берётся время запуска.
 BUILD_FILE = Path(__file__).parent.parent / "build_time.txt"
 _started = datetime.now(timezone.utc)

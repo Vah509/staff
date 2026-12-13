@@ -56,3 +56,8 @@ def test_confirm_then_duplicate(monkeypatch, tmp_path):
 def test_folder_name_collision():
     taken = {"тест_і_п"}
     assert intake.person_folder("Тест", "Іван", "Петрович", taken) == "Тест_Ів_Пе"
+
+
+def test_every_field_has_a_group():
+    grouped = {key for _, fields in review.GROUPS for key, _ in fields}
+    assert set(review.TITLES) <= grouped

@@ -25,6 +25,21 @@ TITLES = {"surname": "Прізвище", "name": "Ім'я", "patronymic": "По 
           **{key: label for label, key in LABELS.items()},
           "vos_name": "Назва ВОС", "data_status": "Стан даних", "status_badge": "Статус"}
 
+# (группа, [(поле, ширина из 12 на широком экране)])
+GROUPS = [
+    ("Особа", [("surname", 4), ("name", 4), ("patronymic", 4), ("birth_date", 3), ("rnokpp", 3),
+               ("phone", 3), ("email", 3), ("residence_address", 12)]),
+    ("Військовий облік", [("category", 6), ("rank", 3), ("vos", 3), ("vos_name", 12), ("tck", 12),
+                          ("registry_number", 6), ("removal_reason", 6)]),
+    ("Відстрочка та строк дії", [("deferral_type", 6), ("deferral_until", 3), ("valid_until", 3)]),
+    ("ВЛК та інвалідність", [("vlk_decision", 9), ("vlk_date", 3), ("disability_group", 3),
+                             ("disability_reason", 6), ("disability_until", 3)]),
+    ("Інше", [("police_reason", 9), ("police_date", 3), ("status_badge", 4), ("data_status", 5),
+              ("data_updated", 3)]),
+    ("Служба", [("composition", 3), ("army", 3)]),
+]
+templates.env.globals.update(groups=GROUPS)
+
 
 def _open(test: bool):
     """(источник, верхняя папка режима, {id: файл во входящих})."""
