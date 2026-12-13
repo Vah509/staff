@@ -10,22 +10,25 @@
 <form method="post" action="/people/{{ person.id }}">
   <label class="form-label fw-bold">Діє з</label><input type="date" class="form-control mb-2" name="on" value="{{ today }}" required>
   <label class="form-label fw-bold">Підстава (примітка)</label><input class="form-control mb-3" name="note" value="{{ form.get('note', '') }}">
+  {% for prefix, title, fields in sections %}<h2 class="h6">{{ title }}</h2>
   {% macro field(k) %}<label class="form-label small text-muted mb-0">{{ titles[k] }}</label>
-  <input class="form-control form-control-sm" name="{{ k }}" value="{{ form.get(k, shown(k, person.current.get(k, ''))) }}">{% endmacro %}
-  {{ grouped(editable, field) }}
+  <input class="form-control form-control-sm" name="{{ prefix ~ k }}" value="{{ form.get(prefix ~ k, shown(k, person.current.get(prefix ~ k, ''))) }}">{% endmacro %}
+  {{ grouped(fields, field) }}{% endfor %}
   <label class="d-block my-2"><input type="checkbox" class="form-check-input me-2" name="checked">Перевірено</label>
   <button class="btn btn-success px-5">Зберегти</button>
   <a class="btn btn-link" href="/people/{{ person.id }}">Скасувати</a>
 </form>
 {% else %}
 <a class="btn btn-outline-primary mb-3" href="?edit=1">Змінити вручну</a>
-{% macro cell(k) %}<div class="small text-muted">{{ titles[k] }}</div>{{ shown(k, person.current.get(k, "")) or "—" }}
-  {% if history.get(k, []) | length > 1 or history.get(k, []) | selectattr("source", "equalto", "manual") | list %}
+{% for prefix, title, fields in sections %}<h2 class="h6">{{ title }}</h2>
+{% macro cell(k) %}{% set f = prefix ~ k %}<div class="small text-muted">{{ titles[k] }}</div>{{ shown(k, person.current.get(f, "")) or "—" }}
+  {% if history.get(f, []) | length > 1 or history.get(f, []) | selectattr("source", "equalto", "manual") | list %}
   <details><summary title="Історія">🕘</summary>
-    {% for c in history[k] %}<div class="small border-top py-1">{{ c.date_effective.strftime("%d.%m.%Y") }}: {{ shown(k, c.old) or "—" }} → <strong>{{ shown(k, c.new) or "—" }}</strong>{{ " (лише в історії)" if not c.applied }}<br>
+    {% for c in history[f] %}<div class="small border-top py-1">{{ c.date_effective.strftime("%d.%m.%Y") }}: {{ shown(k, c.old) or "—" }} → <strong>{{ shown(k, c.new) or "—" }}</strong>{{ " (лише в історії)" if not c.applied }}<br>
       {% if c.document_id %}<a href="/documents/{{ c.document_id }}">за документом</a>{% else %}вручну{% if c.note %}: {{ c.note }}{% endif %}{% endif %} · {{ c.author or "невідомо" }} · внесено {{ c.created_at.strftime("%d.%m.%Y") }}</div>{% endfor %}
   </details>{% endif %}{% endmacro %}
-{{ grouped(keys, cell) }}
+{{ grouped(fields, cell) }}
+{% endfor %}
 <h2 class="h6">Документи</h2>
 <div class="list-group">{% for d in docs %}<a class="list-group-item list-group-item-action text-break" href="/documents/{{ d.id }}">{{ d.file_name }} <span class="badge text-bg-secondary">{{ d.status }}</span></a>{% endfor %}</div>
 {% endif %}

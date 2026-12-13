@@ -11,7 +11,8 @@ from sqlmodel import Session, select
 
 from app import intake
 from app.database import engine
-from app.history import conflicts
+from app.history import COMMON, SOURCES, conflicts, scoped
+from app.parsers import oberig
 from app.models import Person
 from app.drive import TEST_FOLDER, get_source
 from app.parsers.rezerv import DATE_KEYS, LABELS, ParseError
@@ -35,7 +36,7 @@ GROUPS = [
     ("Людина", [("surname", 2), ("name", 2), ("patronymic", 2), ("birth_date", 3), ("rnokpp", 3)]),
     ("Контакти", [("phone", 2), ("email", 4), ("residence_address", 6)]),
     ("Облік", [("rank", 2), ("vos", 2), ("category", 2), ("vos_name", 6), ("tck", 6), ("registry_number", 3)]),
-    ("Строки і ВЛК", [("deferral_type", 2), ("deferral_until", 2), ("valid_until", 2),
+    ("Строки і ВЛК", [("deferral_type", 6), ("deferral_until", 2), ("valid_until", 2),
                       ("vlk_decision", 4), ("vlk_date", 2)]),
     ("Інше", [("disability_group", 3), ("disability_until", 3), ("disability_reason", 6), ("police_reason", 6),
               ("police_date", 2), ("data_updated", 2), ("status_badge", 6), ("data_status", 6),
@@ -44,7 +45,7 @@ GROUPS = [
                 ("foreign_passport", 6), ("education", 6), ("vlk_protocol", 3), ("edrpou", 3)]),
     ("Служба", [("composition", 3), ("army", 3)]),
 ]
-LONG = {"birth_place", "registration_address", "passport", "foreign_passport", "education", "residence_address", "vos_name", "tck", "vlk_decision", "police_reason", "disability_reason",
+LONG = {"deferral_type", "birth_place", "registration_address", "passport", "foreign_passport", "education", "residence_address", "vos_name", "tck", "vlk_decision", "police_reason", "disability_reason",
         "removal_reason"}
 OFFICERS = ("лейтенант", "капітан", "майор", "полковник", "генерал")
 
@@ -121,6 +122,13 @@ def _iso(key, raw, errors):
     return raw
 
 
+def _keys(kind: str) -> list:
+    """Поля форми для типу документа."""
+    own = {*oberig.SIMPLE.values(), *oberig.GROUPED.values()} if kind == "oberig" else {
+        *LABELS.values(), "vos_name", "data_status", "status_badge"}
+    return [k for k in TITLES if k in own or k in COMMON]
+
+
 def _filled(parsed, values: dict) -> dict:
     """«Оберіг» доповнює: порожнє поле не стирає те, що вже є в картці."""
     if parsed.doc_type != "oberig":
@@ -133,7 +141,9 @@ def _verify(s, test, parsed, values, extra):
     formed = parsed.formed_at.date() if parsed.formed_at else None
     errors, warnings = check(values, formed)
     person = s.exec(select(Person).where(Person.rnokpp == values.get("rnokpp"), Person.is_test == test)).first()
-    return errors, warnings, conflicts(person, {**values, **extra}, formed or date.today()), person
+    return errors, warnings, [
+        {**c, "key": c["key"].split(".")[-1]}
+        for c in conflicts(person, scoped({**values, **extra}, parsed.doc_type), formed or date.today())], person
 
 
 def _blocks(found: list, person, parsed) -> dict:
@@ -148,10 +158,11 @@ def _blocks(found: list, person, parsed) -> dict:
         result[title] = {
             "i": i, "items": items,
             "default": "keep" if all(c["default"] == "keep" for c in items) else "new",
-            "new": _doc_label(parsed.formed_at.date().isoformat() if parsed.formed_at else "",
+            "new": f"«{SOURCES[parsed.doc_type]}», " + _doc_label(parsed.formed_at.date().isoformat() if parsed.formed_at else "",
                               parsed.values.get("valid_until", "")),
-            "old": "; ".join(("вручну, діє з " + _shown("birth_date", d)) if source == "manual"
-                             else _doc_label(d, person.current.get("valid_until", ""))
+            "old": "; ".join(("вручну, діє з " + _shown("birth_date", d)) if source == "manual" else
+                             f"«{SOURCES.get(source, 'документ')}», " + _doc_label(
+                                 d, person.current.get("rezerv.valid_until", "") if source == "rezerv" else "")
                              for source, d in since),
         }
     return result
@@ -209,7 +220,8 @@ def _show(request, source, test, queue, files, msg="", errors=(), form=None):
     rank = parsed.values.get("rank", "").lower()
     if not form and rank and "composition" not in ctx["known"]:  # предложение, можно изменить
         ctx["form"] = {"composition": "офіцер" if any(o in rank for o in OFFICERS) else "рядовий"}
-    ctx["inputs"] = [(k, TITLES[k], (form or {}).get(k, _shown(k, parsed.values.get(k, "")))) for k in TITLES]
+    ctx["inputs"] = [(k, TITLES[k], (form or {}).get(k, _shown(k, parsed.values.get(k, "")))) for k in _keys(parsed.doc_type)]
+    ctx["source"] = SOURCES[parsed.doc_type]
     return _page(request, "review_file.html", **ctx)
 
 
@@ -306,7 +318,7 @@ async def review_action(request: Request):
                 return _next(rest, f"Переміщено: {where}")
             if action != "confirm" or not parsed:
                 return _next(queue, "")
-            values = {**parsed.values, **{k: form.get(k, "").strip() for k in TITLES}}
+            values = {**parsed.values, **{k: form.get(k, "").strip() for k in _keys(parsed.doc_type)}}
             values = _filled(parsed, values)
             errors = []
             values.update({k: _iso(k, values[k], errors) for k in DATE_KEYS if k in values})

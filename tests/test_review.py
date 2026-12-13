@@ -47,7 +47,7 @@ def test_confirm_then_duplicate(monkeypatch, tmp_path):
     assert (disk / "Тест" / "Дублікати" / "a.pdf").exists()
     assert "Тестенко" in c.get("/people").text
     assert "Солдат" in c.get("/people/1").text
-    c.post("/people/1", data={"rank": "Сержант", "on": "2026-06-01", "note": "тест"})
+    c.post("/people/1", data={"rezerv.rank": "Сержант", "on": "2026-06-01", "note": "тест"})
     card = c.get("/people/1").text
     assert "Сержант" in card and "🕘" in card
     assert c.get("/documents/1").status_code == 200

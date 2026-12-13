@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 
 from sqlmodel import Session, select
 
-from app.history import record
+from app.history import record, scoped
 from app.models import Document, Person
 from app.parsers.rezerv import Parsed
 from app.sources.base import Source, ensure_folder
@@ -100,8 +100,8 @@ def confirm(s: Session, source: Source, top: str, test: bool, file, parsed: Pars
                     confirmed_by=author, confirmed_at=datetime.now(timezone.utc))
     s.add(doc)
     s.flush()
-    record(s, person, {**values, "composition": composition, "army": "так" if army else "ні"},
-           parsed.formed_at.date() if parsed.formed_at else date.today(), author, "document", doc.id, picks=picks)
+    record(s, person, scoped({**values, "composition": composition, "army": "так" if army else "ні"}, parsed.doc_type),
+           parsed.formed_at.date() if parsed.formed_at else date.today(), author, parsed.doc_type, doc.id, picks=scoped(picks, parsed.doc_type))
     s.flush()  # ошибки базы должны случиться до перемещения файла
     short = person_folder(person.surname, person.name, person.patronymic, set())
     doc.file_id, doc.file_name = _move(source, target, file.id, f"{stamp}_{'Оберіг' if parsed.doc_type == 'oberig' else 'Рез+'}_{short}.pdf")

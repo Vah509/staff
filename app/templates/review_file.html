@@ -24,20 +24,24 @@
       {% set data = {} %}{% for key, title, value in inputs %}{% set _ = data.update({key: value}) %}{% endfor %}
       {% macro cell(k) %}<label class="form-label small text-muted mb-0" for="{{ k }}">{{ titles[k] }}</label>
       {% set was = conflicts | selectattr("key", "equalto", k) | list %}
-      {% set css = "form-control form-control-sm" ~ (" changed" if was else "") ~ (" suspect" if k in suspects else "") %}
+      {% set css = "form-control form-control-sm" ~ (" src-new f-new" if was else "") ~ (" suspect" if k in suspects else "") %}
       {% if k in long_fields %}<textarea class="{{ css }}" id="{{ k }}" name="{{ k }}" rows="1" style="field-sizing:content">{{ data[k] }}</textarea>
       {% else %}<input class="{{ css }}" id="{{ k }}" name="{{ k }}" value="{{ data[k] }}">{% endif %}
-      {% for c in was %}<div class="small text-muted">у базі: {{ shown(k, c.old) }}</div>
+      {% for c in was %}
+        <div class="swap" data-key="{{ k }}" data-old="{{ shown(k, c.old) }}" data-new="{{ data[k] }}">
+          <div class="form-control form-control-sm src-old text-break f-old d-none">{{ shown(k, c.old) }}</div>
+          <div class="small rounded px-1 mt-1 other"></div></div>
         {% if c.default == "keep" and blocks.values() | selectattr("default", "equalto", "new") | list %}
         <label class="small"><input type="checkbox" class="form-check-input me-1" name="pick_{{ k }}" {{ "checked" if form.get("pick_" ~ k) }}>у базі новіше; все одно взяти з документа</label>{% endif %}{% endfor %}{% endmacro %}
       {% macro head(title) %}{% set b = blocks.get(title) %}{% if b %}
       <div class="bg-info-subtle px-2 py-1 small">
         <strong>Змінено полів: {{ b["items"] | length }}</strong>
-        {% for value, label, text in [("new", "Цей документ", b.new), ("keep", "У базі", b.old)] %}<label class="d-block"><input type="radio" class="form-check-input me-1" name="block_{{ b.i }}" value="{{ value }}" {{ "checked" if form.get("block_" ~ b.i, b.default) == value }}><strong>{{ label }}</strong>: {{ text }}</label>{% endfor %}
+        {% for value, label, text in [("new", "Цей документ", b.new), ("keep", "У базі", b.old)] %}<label class="d-block rounded px-1 mb-1 {{ 'src-new' if value == 'new' else 'src-old' }}"><input type="radio" class="form-check-input me-1" name="block_{{ b.i }}" value="{{ value }}" {{ "checked" if form.get("block_" ~ b.i, b.default) == value }}><strong>{{ label }}</strong>: {{ text }}</label>{% endfor %}
         <input type="checkbox" class="btn-check" id="ok_{{ b.i }}" name="ok_{{ b.i }}" {{ "checked" if form.get("ok_" ~ b.i) }}>
         <label class="btn btn-sm btn-outline-success ok my-1" for="ok_{{ b.i }}">Підтвердити блок</label>
       </div>{% endif %}{% endmacro %}
       {% if suspects %}<div class="small mb-2 suspect border rounded px-2">Жовті поля звірте з PDF.</div>{% endif %}
+      <div class="fw-bold mb-1">Блок «{{ source }}»</div>
       <fieldset {{ "disabled" if state == "copy" }}>
       {{ grouped(data.keys() | list, cell, data.disability_group or data.police_reason or data.removal_reason or "Інше" in blocks, head) }}
       </fieldset>
@@ -70,4 +74,15 @@
   </div>
 </div>
 {% include "_split.html" %}
+<script>
+function paint(){document.querySelectorAll('.swap').forEach(function(w){
+  var card=w.closest('details'), r=card.querySelector('input[type=radio][name^=block_]:checked');
+  var keep=r&&r.value==='keep', input=document.getElementById(w.dataset.key), o=w.querySelector('.other');
+  input.classList.toggle('d-none',keep); w.querySelector('.f-old').classList.toggle('d-none',!keep);
+  o.textContent=keep?'Цей документ: '+input.value:'У базі: '+w.dataset.old;
+  o.className='small rounded px-1 mt-1 other '+(keep?'src-new':'src-old');});}
+function grow(t){t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px';}
+document.querySelectorAll('textarea').forEach(function(t){grow(t);t.addEventListener('input',function(){grow(t)});});
+document.addEventListener('change',paint); paint();
+</script>
 {% endblock %}

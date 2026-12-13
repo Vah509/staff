@@ -6,6 +6,13 @@ from sqlmodel import Session
 from app.models import Change, Person
 
 PERSON_KEYS = ("surname", "name", "patronymic")
+COMMON = {*PERSON_KEYS, "birth_date", "rnokpp", "composition", "army"}
+SOURCES = {"rezerv": "Резерв+", "oberig": "Оберіг"}
+
+
+def scoped(values: dict, kind: str) -> dict:
+    """Дані «Резерв+» і «Оберіг» зберігаються окремо; спільні тільки ті, що про людину."""
+    return {k if k in COMMON else f"{kind}.{k}": v for k, v in values.items()}
 
 
 def conflicts(person: Person | None, values: dict, on: date) -> list[dict]:
