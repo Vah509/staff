@@ -34,5 +34,29 @@
     const built = document.getElementById("built");
     built.textContent = new Date(built.dateTime).toLocaleString("uk-UA", {dateStyle: "short", timeStyle: "short"});
   </script>
+<script>
+// крутящийся значок, пока сервер работает (Google Диск отвечает не сразу)
+(() => {
+  let spinner = null;
+  const busy = el => {
+    spinner = document.createElement('span');
+    spinner.className = 'spinner-border spinner-border-sm ms-2';
+    el.appendChild(spinner);
+    // блокируем после отправки, иначе потеряется значение нажатой кнопки
+    setTimeout(() => document.body.classList.add('busy'), 0);
+  };
+  addEventListener('submit', e => {
+    if (e.defaultPrevented) return;
+    if (spinner) return e.preventDefault();
+    if (e.submitter) busy(e.submitter);
+  });
+  addEventListener('click', e => {
+    const a = e.target.closest('a[href^="/"]');
+    if (a && !a.target && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !spinner) busy(a);
+  });
+  addEventListener('pageshow', () => { if (spinner) spinner.remove(); spinner = null; document.body.classList.remove('busy'); });
+})();
+</script>
+<style>.busy button,.busy a.btn{pointer-events:none;opacity:.7}.busy{cursor:progress}</style>
 </body>
 </html>

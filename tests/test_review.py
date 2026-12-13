@@ -28,6 +28,9 @@ def test_confirm_then_duplicate(monkeypatch, tmp_path):
     fid = "Тест/Входящие/a.pdf"
     page = c.get("/review/file", params={"id": fid}).text
     assert "Тестенко-Приклад" in page and "Підтвердити" in page
+    png = c.get("/review/page", params={"id": fid})
+    assert png.content.startswith(b"\x89PNG")
+    assert c.get("/review/page", params={"id": fid, "n": 9}).status_code == 404
     form = {k: review._shown(k, v) for k, v in review.parse(inbox / "a.pdf").values.items()}
     form.update(id=fid, mode="test", action="confirm")
     assert "Оберіть склад" in c.post("/review/file", data=form).text

@@ -6,7 +6,7 @@
 {% if msg %}<div class="alert alert-success py-2 text-break">{{ msg }}</div>{% endif %}
 <div class="alert py-2 text-break {{ 'alert-warning' if test else 'alert-danger' }}">{{ "Тест" if test else "РОБОЧА папка" }} · залишилось {{ queue | length }} · <strong>{{ file.name }}</strong></div>
 {% for e in errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
-<div class="split">
+<div class="split has-pages">
   <form class="pane-data" method="post" action="/review/file">
     <input type="hidden" name="mode" value="{{ 'test' if test else 'work' }}">
     {% for i in queue %}<input type="hidden" name="id" value="{{ i }}">{% endfor %}
@@ -48,8 +48,13 @@
       {% if parsed %}</div>{% endif %}
   </form>
   <div class="pane-handle" title="Потягніть, щоб змінити ширину"></div>
-  <div class="pane-pdf"><iframe title="PDF" data-src="/review/pdf?id={{ file.id | urlencode }}"></iframe></div>
+  <div class="pane-pdf">
+    <div class="pages d-lg-none">
+      {% for n in [1, 2] %}<img class="w-100" alt="Сторінка {{ n }}" data-phone="/review/page?id={{ file.id | urlencode }}&n={{ n }}" onerror="this.remove()">{% endfor %}
+      <a class="btn btn-link w-100" target="_blank" href="/review/pdf?id={{ file.id | urlencode }}">Відкрити PDF окремо</a>
+    </div>
+    <iframe class="d-none d-lg-block" title="PDF" data-src="/review/pdf?id={{ file.id | urlencode }}"></iframe>
+  </div>
 </div>
-<a class="btn btn-outline-primary w-100 mb-2 d-lg-none" target="_blank" href="/review/pdf?id={{ file.id | urlencode }}">Відкрити PDF</a>
 {% include "_split.html" %}
 {% endblock %}

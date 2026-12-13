@@ -4,6 +4,7 @@ import os
 from datetime import date, datetime
 from urllib.parse import urlencode
 
+import pdfplumber
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 from sqlmodel import Session, select
@@ -66,6 +67,19 @@ def _open(test: bool):
     return source, top, {f.id: f for f in source.list(inbox) if not f.is_folder}
 
 
+_cache: dict = {}  # последние скачанные файлы, чтобы не качать один PDF несколько раз
+
+
+def _download(source, file_id: str) -> bytes:
+    key = (type(source).__name__, str(getattr(source, "root", "")), file_id)
+    if key not in _cache:
+        data = source.download(file_id)
+        while len(_cache) >= 4:
+            _cache.pop(next(iter(_cache)))
+        _cache[key] = data
+    return _cache[key]
+
+
 def _page(request, name, **ctx):
     return templates.TemplateResponse(request, name, ctx)
 
@@ -111,7 +125,7 @@ def _verify(s, test, parsed, values, extra):
 
 def _show(request, source, test, queue, files, msg="", errors=(), form=None):
     file = files[queue[0]]
-    data = source.download(file.id)
+    data = _download(source, file.id)
     ctx = {"file": file, "queue": queue, "test": test, "msg": msg, "errors": errors,
            "titles": TITLES, "parsed": None, "form": form or {}}
     try:
@@ -167,10 +181,29 @@ def review_pdf(request: Request, id: str):
         source, _, files = _open(is_test(request))
         if id not in files:
             return Response(status_code=404)
-        return Response(source.download(id), media_type="application/pdf",
+        return Response(_download(source, id), media_type="application/pdf",
                         headers={"Content-Disposition": "inline"})
     except DriveError:
         return Response(status_code=502)
+
+
+@router.get("/page")
+def review_page(request: Request, id: str, n: int = 1):
+    """Страница PDF картинкой: телефон не показывает PDF внутри страницы."""
+    try:
+        source, _, files = _open(is_test(request))
+        if id not in files:
+            return Response(status_code=404)
+        with pdfplumber.open(io.BytesIO(_download(source, id))) as pdf:
+            if not 1 <= n <= len(pdf.pages):
+                return Response(status_code=404)
+            out = io.BytesIO()
+            pdf.pages[n - 1].to_image(resolution=130).original.save(out, "PNG")
+        return Response(out.getvalue(), media_type="image/png")
+    except DriveError:
+        return Response(status_code=502)
+    except Exception:  # повреждённый файл: предпросмотра нет
+        return Response(status_code=422)
 
 
 @router.post("/file")
