@@ -123,6 +123,49 @@ def _verify(s, test, parsed, values, extra):
     return errors, warnings, conflicts(person, {**values, **extra}, formed or date.today()), person
 
 
+def _blocks(found: list, person, parsed) -> dict:
+    """Расхождения по блокам формы: один выбор на блок."""
+    result = {}
+    for i, (title, fields) in enumerate(GROUPS):
+        keys = {k for k, _ in fields}
+        items = [c for c in found if c["key"] in keys]
+        if not items:
+            continue
+        since = sorted({(c["source"], c["since"]) for c in items})
+        result[title] = {
+            "i": i, "items": items,
+            "default": "keep" if all(c["default"] == "keep" for c in items) else "new",
+            "new": _doc_label(parsed.formed_at.date().isoformat() if parsed.formed_at else "",
+                              parsed.values.get("valid_until", "")),
+            "old": "; ".join(("вручну, діє з " + _shown("birth_date", d)) if source == "manual"
+                             else _doc_label(d, person.current.get("valid_until", ""))
+                             for source, d in since),
+        }
+    return result
+
+
+def _doc_label(formed: str, valid: str) -> str:
+    text = "сформовано " + (_shown("birth_date", formed) or "—")
+    if valid:
+        text += ", дійсний до " + _shown("valid_until", valid)
+        if valid < date.today().isoformat():
+            text += " (прострочений)"
+    return text
+
+
+def _picks(blocks: dict, form) -> tuple[dict, list]:
+    picks, errors = {}, []
+    for title, b in blocks.items():
+        if not form.get(f"ok_{b['i']}"):
+            errors.append(f"Підтвердіть блок «{title}»")
+        choice = form.get(f"block_{b['i']}", b["default"])
+        for c in b["items"]:
+            take = choice == "new" and (c["default"] == "new" or b["default"] == "keep"
+                                        or bool(form.get("pick_" + c["key"])))
+            picks[c["key"]] = "new" if take else "keep"
+    return picks, errors
+
+
 def _show(request, source, test, queue, files, msg="", errors=(), form=None):
     file = files[queue[0]]
     data = _download(source, file.id)
@@ -139,14 +182,17 @@ def _show(request, source, test, queue, files, msg="", errors=(), form=None):
         if form:
             values.update({k: _iso(k, form.get(k, "").strip(), []) for k in TITLES})
             extra = {k: form[k] for k in ("composition", "army") if k in form}
-        _, ctx["warnings"], ctx["conflicts"], person = _verify(s, test, parsed, values, extra)
+        _, ctx["warnings"], found, person = _verify(s, test, parsed, values, extra)
+        ctx["conflicts"] = found
+        ctx["blocks"] = _blocks(found, person, parsed)
+        ctx["known"] = {k: person.current[k] for k in ("composition", "army") if person and person.current.get(k)}
         formed = parsed.formed_at
         ctx["older"] = bool(person and formed and any(c["default"] == "keep" for c in ctx["conflicts"]))
         ctx["shown"] = _shown
     ctx["parsed"] = parsed
     ctx["suspects"] = _suspects(parsed.values, parsed.missing_fields)
     rank = parsed.values.get("rank", "").lower()
-    if not form and rank:  # предложение, человек может изменить
+    if not form and rank and "composition" not in ctx["known"]:  # предложение, можно изменить
         ctx["form"] = {"composition": "офіцер" if any(o in rank for o in OFFICERS) else "рядовий"}
     ctx["inputs"] = [(k, TITLES[k], (form or {}).get(k, _shown(k, parsed.values.get(k, "")))) for k in TITLES]
     return _page(request, "review_file.html", **ctx)
@@ -206,6 +252,20 @@ def review_page(request: Request, id: str, n: int = 1):
         return Response(status_code=422)
 
 
+@router.post("/delete")
+async def review_delete(request: Request):
+    """Отмеченные входящие файлы — в корзину Google Диска (30 дней можно вернуть)."""
+    form = await request.form()
+    try:
+        source, _, files = _open(form.get("mode") != "work")
+        chosen = [i for i in form.getlist("id") if i in files]
+        for file_id in chosen:
+            source.trash(file_id)
+        return _next([], f"Видалено файлів: {len(chosen)}" if chosen else "Оберіть файли")
+    except DriveError as err:
+        return _fail(request, err)
+
+
 @router.post("/file")
 async def review_action(request: Request):
     form = await request.form()
@@ -235,21 +295,25 @@ async def review_action(request: Request):
             errors = []
             values.update({k: _iso(k, values[k], errors) for k in DATE_KEYS})
             extra = {k: form[k] for k in ("composition", "army") if form.get(k)}
-            more, warnings, found, _ = _verify(s, test, parsed, values, extra)
+            more, warnings, found, person = _verify(s, test, parsed, values, extra)
+            # склад и армия уже есть в карточке: второй раз не спрашиваем
+            saved = {k: person.current.get(k, "") for k in ("composition", "army")} if person else {}
+            chosen = {k: form.get(k) or saved.get(k, "") for k in ("composition", "army")}
+            picks, unconfirmed = _picks(_blocks(found, person, parsed), form)
+            errors += unconfirmed
             errors += more
-            if (warnings or found) and not form.get("checked"):
-                errors.append("Перегляньте попередження й розбіжності та позначте «Перевірено»")
-            if form.get("composition") not in ("рядовий", "офіцер"):
+            if warnings and not form.get("checked"):
+                errors.append("Перегляньте попередження та позначте «Перевірено»")
+            if chosen["composition"] not in ("рядовий", "офіцер"):
                 errors.append("Оберіть склад")
-            if form.get("army") not in ("так", "ні"):
+            if chosen["army"] not in ("так", "ні"):
                 errors.append("Вкажіть, чи служив в армії")
             if intake.compare(s, test, parsed, digest)[0] == "copy":
                 errors.append("Це повна копія: перемістіть у «Дублікати»")
             if errors:
                 return _show(request, source, test, queue, files, errors=errors, form=dict(form))
-            picks = {c["key"]: form.get("pick_" + c["key"], c["default"]) for c in found}
-            where = intake.confirm(s, source, top, test, file, parsed, digest, values, form["composition"],
-                                   form["army"] == "так", request.session.get("email", ""), picks)
+            where = intake.confirm(s, source, top, test, file, parsed, digest, values, chosen["composition"],
+                                   chosen["army"] == "так", request.session.get("email", ""), picks)
         return _next(rest, f"Збережено: {where}")
     except DriveError as err:
         return _fail(request, err)

@@ -134,6 +134,9 @@ class GoogleDriveSource:
         )
         return r.json()["id"]
 
+    def trash(self, file_id: str) -> None:
+        self._request("PATCH", f"{API}/files/{_check_id(file_id)}", json={"trashed": True})
+
     def move(self, file_id: str, new_folder_id: str, name: str | None = None) -> str:
         meta = self._request("GET", f"{API}/files/{_check_id(file_id)}", params={"fields": "parents"}).json()
         old = ",".join(meta.get("parents", []))

@@ -7,9 +7,12 @@
 {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
 {% if files %}
 <form method="get" action="/review/file">
+  <input type="hidden" name="mode" value="{{ 'test' if test else 'work' }}">
   <label class="d-block mb-2"><input type="checkbox" class="form-check-input me-2" checked onchange="document.querySelectorAll('[name=id]').forEach(c => c.checked = this.checked)">Обрати все ({{ files | length }})</label>
   <div class="list-group mb-3">{% for f in files %}<label class="list-group-item text-break"><input type="checkbox" class="form-check-input me-2" name="id" value="{{ f.id }}" checked>{{ f.name }}</label>{% endfor %}</div>
-  <button class="btn btn-primary btn-lg w-100">Розібрати</button>
+  <button class="btn btn-primary btn-lg w-100 mb-3">Розібрати</button>
+  <button class="btn btn-outline-danger w-100" formmethod="post" formaction="/review/delete"
+          onclick="return confirm('Видалити обрані файли (' + this.form.querySelectorAll('[name=id]:checked').length + ')? Вони потраплять у кошик Google Диска.')">Видалити обрані</button>
 </form>
 {% elif not error %}<p>Вхідних файлів немає. <a href="/upload">Завантажити</a></p>{% endif %}
 {% endblock %}

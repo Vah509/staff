@@ -44,6 +44,12 @@ class LocalSource:
         target.write_bytes(data)
         return self._rel(target)
 
+    def trash(self, file_id: str) -> None:
+        bin_dir = self._path("") / ".trash"
+        bin_dir.mkdir(exist_ok=True)
+        src = self._path(file_id)
+        shutil.move(str(src), str(self._free_name(bin_dir, src.name)))
+
     def move(self, file_id: str, new_folder_id: str, name: str | None = None) -> str:
         src = self._path(file_id)
         target = self._free_name(self._path(new_folder_id), Path(name or src.name).name)

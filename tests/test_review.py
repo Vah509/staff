@@ -51,6 +51,9 @@ def test_confirm_then_duplicate(monkeypatch, tmp_path):
     assert "Сержант" in card and "🕘" in card
     assert c.get("/documents/1").status_code == 200
     assert c.get("/documents/1/pdf").content.startswith(b"%PDF")
+    (inbox / "junk.pdf").write_bytes(b"x")
+    c.post("/review/delete", data={"id": "Тест/Входящие/junk.pdf", "mode": "test"})
+    assert not (inbox / "junk.pdf").exists() and (disk / ".trash" / "junk.pdf").exists()
     with Session(engine) as s:
         assert len(s.exec(select(Person)).all()) == 1
         assert sorted(d.status for d in s.exec(select(Document))) == ["confirmed", "duplicate"]
@@ -59,6 +62,14 @@ def test_confirm_then_duplicate(monkeypatch, tmp_path):
 def test_folder_name_collision():
     taken = {"тест_і_п"}
     assert intake.person_folder("Тест", "Іван", "Петрович", taken) == "Тест_Ів_Пе"
+
+
+def test_block_choice():
+    found = [{"key": "vos", "old": "1", "new": "2", "since": "2026-01-01", "source": "document", "default": "new"}]
+    blocks = {"Облік": {"i": 2, "items": found, "default": "new"}}
+    assert review._picks(blocks, {})[1]
+    assert review._picks(blocks, {"ok_2": "on"}) == ({"vos": "new"}, [])
+    assert review._picks(blocks, {"ok_2": "on", "block_2": "keep"})[0] == {"vos": "keep"}
 
 
 def test_every_field_has_a_group():

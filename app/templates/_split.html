@@ -22,6 +22,19 @@
 </style>
 <script>
 (() => {
+  // телефон: разделение включается кнопкой, выбор запоминается
+  const toggle = document.getElementById('split-toggle'), box = document.querySelector('.split.can-split');
+  if (toggle && box) {
+    try { if (localStorage.getItem('splitOn') === '1') box.classList.add('has-pages'); } catch (e) {}
+    toggle.onclick = () => {
+      const on = box.classList.toggle('has-pages');
+      try { localStorage.setItem('splitOn', on ? '1' : '0'); } catch (e) {}
+      dispatchEvent(new Event('resize'));
+      if (on) box.scrollIntoView();
+    };
+  }
+})();
+(() => {
   const split = document.querySelector('.split'), handle = split.querySelector('.pane-handle'),
         frame = split.querySelector('iframe'), wide = matchMedia('(min-width:992px)'),
         stacked = () => !wide.matches && split.classList.contains('has-pages');
