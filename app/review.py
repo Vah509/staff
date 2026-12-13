@@ -14,7 +14,8 @@ from app.database import engine
 from app.history import conflicts
 from app.models import Person
 from app.drive import TEST_FOLDER, get_source
-from app.parsers.rezerv import DATE_KEYS, LABELS, ParseError, parse
+from app.parsers.rezerv import DATE_KEYS, LABELS, ParseError
+from app.parsers.detect import parse
 from app.sources.base import ensure_folder
 from app.sources.gdrive import DriveAuthError, DriveError
 from app.ui import is_test, templates
@@ -24,6 +25,9 @@ from app.validate import check
 router = APIRouter(prefix="/review")
 TITLES = {"surname": "Прізвище", "name": "Ім'я", "patronymic": "По батькові",
           **{key: label for label, key in LABELS.items()},
+          "sex": "Стать", "birth_place": "Місце народження", "registration_address": "Зареєстрована адреса",
+          "passport": "Паспорт", "foreign_passport": "Закордонний паспорт", "education": "Освіта",
+          "vlk_protocol": "Номер протоколу ВЛК", "edrpou": "ЄДРПОУ",
           "vos_name": "Назва ВОС", "data_status": "Стан даних", "status_badge": "Статус"}
 
 # (группа, [(поле, ширина из 6 долей колонки: 2 короткое, 3 среднее, 6 длинное)])
@@ -36,9 +40,11 @@ GROUPS = [
     ("Інше", [("disability_group", 3), ("disability_until", 3), ("disability_reason", 6), ("police_reason", 6),
               ("police_date", 2), ("data_updated", 2), ("status_badge", 6), ("data_status", 6),
               ("removal_reason", 6)]),
+    ("Оберіг", [("sex", 2), ("birth_place", 6), ("registration_address", 6), ("passport", 6),
+                ("foreign_passport", 6), ("education", 6), ("vlk_protocol", 3), ("edrpou", 3)]),
     ("Служба", [("composition", 3), ("army", 3)]),
 ]
-LONG = {"residence_address", "vos_name", "tck", "vlk_decision", "police_reason", "disability_reason",
+LONG = {"birth_place", "registration_address", "passport", "foreign_passport", "education", "residence_address", "vos_name", "tck", "vlk_decision", "police_reason", "disability_reason",
         "removal_reason"}
 OFFICERS = ("лейтенант", "капітан", "майор", "полковник", "генерал")
 
@@ -115,6 +121,13 @@ def _iso(key, raw, errors):
     return raw
 
 
+def _filled(parsed, values: dict) -> dict:
+    """«Оберіг» доповнює: порожнє поле не стирає те, що вже є в картці."""
+    if parsed.doc_type != "oberig":
+        return values
+    return {k: v for k, v in values.items() if v}
+
+
 def _verify(s, test, parsed, values, extra):
     """Ошибки, предупреждения и расхождения с текущими данными человека."""
     formed = parsed.formed_at.date() if parsed.formed_at else None
@@ -182,6 +195,7 @@ def _show(request, source, test, queue, files, msg="", errors=(), form=None):
         if form:
             values.update({k: _iso(k, form.get(k, "").strip(), []) for k in TITLES})
             extra = {k: form[k] for k in ("composition", "army") if k in form}
+        values = _filled(parsed, values)
         _, ctx["warnings"], found, person = _verify(s, test, parsed, values, extra)
         ctx["conflicts"] = found
         ctx["blocks"] = _blocks(found, person, parsed)
@@ -293,8 +307,9 @@ async def review_action(request: Request):
             if action != "confirm" or not parsed:
                 return _next(queue, "")
             values = {**parsed.values, **{k: form.get(k, "").strip() for k in TITLES}}
+            values = _filled(parsed, values)
             errors = []
-            values.update({k: _iso(k, values[k], errors) for k in DATE_KEYS})
+            values.update({k: _iso(k, values[k], errors) for k in DATE_KEYS if k in values})
             extra = {k: form[k] for k in ("composition", "army") if form.get(k)}
             more, warnings, found, person = _verify(s, test, parsed, values, extra)
             # склад и армия уже есть в карточке: второй раз не спрашиваем

@@ -21,9 +21,11 @@ def file_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _confirmed(s: Session, test: bool, rnokpp: str) -> list[Document]:
+def _confirmed(s: Session, test: bool, rnokpp: str, kind: str = "") -> list[Document]:
     query = select(Document).join(Person).where(
         Person.rnokpp == rnokpp, Document.is_test == test, Document.status == "confirmed")
+    if kind:
+        query = query.where(Document.doc_type == kind)
     return sorted(s.exec(query), key=lambda d: (d.formed_at is not None, d.formed_at), reverse=True)
 
 
@@ -32,7 +34,7 @@ def compare(s: Session, test: bool, parsed: Parsed, digest: str) -> tuple[str, l
     if s.exec(select(Document).where(Document.file_hash == digest, Document.is_test == test,
                                      Document.status == "confirmed")).first():
         return "copy", []
-    docs = _confirmed(s, test, parsed.values.get("rnokpp", ""))
+    docs = _confirmed(s, test, parsed.values.get("rnokpp", ""), parsed.doc_type)
     if not docs:
         return "new", []
     same = next((d for d in docs if d.formed_at == parsed.formed_at), None)
@@ -84,7 +86,7 @@ def confirm(s: Session, source: Source, top: str, test: bool, file, parsed: Pars
     person = s.exec(select(Person).where(Person.rnokpp == values["rnokpp"], Person.is_test == test)).first()
     if not person:
         taken = {p.folder.casefold() for p in s.exec(select(Person).where(Person.is_test == test))}
-        folder = person_folder(values["surname"], values["name"], values["patronymic"], taken)
+        folder = person_folder(values["surname"], values["name"], values.get("patronymic", ""), taken)
         person = Person(is_test=test, rnokpp=values["rnokpp"], folder=folder,
                         surname=values["surname"], name=values["name"])
     s.add(person)
@@ -102,7 +104,7 @@ def confirm(s: Session, source: Source, top: str, test: bool, file, parsed: Pars
            parsed.formed_at.date() if parsed.formed_at else date.today(), author, "document", doc.id, picks=picks)
     s.flush()  # ошибки базы должны случиться до перемещения файла
     short = person_folder(person.surname, person.name, person.patronymic, set())
-    doc.file_id, doc.file_name = _move(source, target, file.id, f"{stamp}_Рез+_{short}.pdf")
+    doc.file_id, doc.file_name = _move(source, target, file.id, f"{stamp}_{'Оберіг' if parsed.doc_type == 'oberig' else 'Рез+'}_{short}.pdf")
     s.commit()
     return f"{person.folder}/{doc.file_name}"
 
