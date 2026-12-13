@@ -40,8 +40,15 @@ def compare(s: Session, test: bool, parsed: Parsed, digest: str) -> tuple[str, l
     diff = [(k, old.get(k, ""), parsed.fields.get(k, ""))
             for k in dict.fromkeys([*old, *parsed.fields]) if old.get(k, "") != parsed.fields.get(k, "")]
     if same:
-        return ("differs" if diff else "copy"), diff
+        return ("differs" if diff or same.text != parsed.text else "copy"), diff
     return "update", diff
+
+
+def has_newer(s: Session, test: bool, parsed: Parsed) -> bool:
+    """В базе есть документ этого человека, сформированный позже."""
+    return bool(parsed.formed_at) and any(
+        d.formed_at and d.formed_at > parsed.formed_at
+        for d in _confirmed(s, test, parsed.values.get("rnokpp", "")))
 
 
 def _clean(value: str) -> str:

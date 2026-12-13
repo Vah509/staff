@@ -41,7 +41,8 @@ def test_confirm_then_duplicate(monkeypatch, tmp_path):
     assert saved.exists() and not (inbox / "a.pdf").exists()
 
     (inbox / "a.pdf").write_bytes(SAMPLE)
-    assert "Повна копія" in c.get("/review/file", params={"id": fid}).text
+    page = c.get("/review/file", params={"id": fid}).text
+    assert "уже є в базі" in page and "<fieldset disabled>" in page and 'value="reject"' not in page
     c.post("/review/file", data={"id": fid, "mode": "test", "action": "duplicate"})
     assert (disk / "Тест" / "Дублікати" / "a.pdf").exists()
     assert "Тестенко" in c.get("/people").text

@@ -186,11 +186,12 @@ def _show(request, source, test, queue, files, msg="", errors=(), form=None):
         ctx["conflicts"] = found
         ctx["blocks"] = _blocks(found, person, parsed)
         ctx["known"] = {k: person.current[k] for k in ("composition", "army") if person and person.current.get(k)}
-        formed = parsed.formed_at
-        ctx["older"] = bool(person and formed and any(c["default"] == "keep" for c in ctx["conflicts"]))
+        ctx["older"] = intake.has_newer(s, test, parsed)
+        if ctx["state"] == "copy":  # уже в базе: сравнивать и менять нечего
+            ctx.update(warnings=[], conflicts=[], blocks={}, older=False)
         ctx["shown"] = _shown
     ctx["parsed"] = parsed
-    ctx["suspects"] = _suspects(parsed.values, parsed.missing_fields)
+    ctx["suspects"] = set() if ctx["state"] == "copy" else _suspects(parsed.values, parsed.missing_fields)
     rank = parsed.values.get("rank", "").lower()
     if not form and rank and "composition" not in ctx["known"]:  # предложение, можно изменить
         ctx["form"] = {"composition": "офіцер" if any(o in rank for o in OFFICERS) else "рядовий"}
@@ -309,7 +310,7 @@ async def review_action(request: Request):
             if chosen["army"] not in ("так", "ні"):
                 errors.append("Вкажіть, чи служив в армії")
             if intake.compare(s, test, parsed, digest)[0] == "copy":
-                errors.append("Це повна копія: перемістіть у «Дублікати»")
+                errors.append("Цей документ уже є в базі: перемістіть у «Дублікати»")
             if errors:
                 return _show(request, source, test, queue, files, errors=errors, form=dict(form))
             where = intake.confirm(s, source, top, test, file, parsed, digest, values, chosen["composition"],

@@ -15,10 +15,10 @@
     <input type="hidden" name="mode" value="{{ 'test' if test else 'work' }}">
     {% for i in queue %}<input type="hidden" name="id" value="{{ i }}">{% endfor %}
     {% if parsed %}
-      {% if state == "copy" %}<div class="alert alert-warning">Повна копія вже підтвердженого документа.</div>
+      {% if state == "copy" %}<div class="alert alert-warning fw-bold">Цей документ уже є в базі.</div>
       {% endif %}
       {% for w in warnings %}<div class="alert alert-warning py-2">{{ w }}</div>{% endfor %}
-      {% if older %}<div class="alert alert-danger py-2">Документ старіший за частину поточних даних.</div>{% endif %}
+      {% if older %}<div class="alert alert-danger py-2">Завантажується старіший документ: у базі є свіжіші документи. Пріоритет мають дані зі свіжішого.</div>{% endif %}
       {% if parsed.new_fields %}<div class="alert alert-info">Нові поля: {% for k in parsed.new_fields %}{{ k }} = {{ parsed.fields[k] }}; {% endfor %}</div>{% endif %}
       {% if parsed.missing_fields %}<div class="alert alert-warning">Не знайдено: {{ parsed.missing_fields | join(", ") }}</div>{% endif %}
       {% set data = {} %}{% for key, title, value in inputs %}{% set _ = data.update({key: value}) %}{% endfor %}
@@ -27,22 +27,24 @@
       {% set css = "form-control form-control-sm" ~ (" changed" if was else "") ~ (" suspect" if k in suspects else "") %}
       {% if k in long_fields %}<textarea class="{{ css }}" id="{{ k }}" name="{{ k }}" rows="1" style="field-sizing:content">{{ data[k] }}</textarea>
       {% else %}<input class="{{ css }}" id="{{ k }}" name="{{ k }}" value="{{ data[k] }}">{% endif %}
-      {% for c in was %}<div class="small text-muted">поточне: {{ shown(k, c.old) }}</div>
+      {% for c in was %}<div class="small text-muted">у базі: {{ shown(k, c.old) }}</div>
         {% if c.default == "keep" and blocks.values() | selectattr("default", "equalto", "new") | list %}
-        <label class="small"><input type="checkbox" class="form-check-input me-1" name="pick_{{ k }}" {{ "checked" if form.get("pick_" ~ k) }}>поточне новіше; все одно взяти з документа</label>{% endif %}{% endfor %}{% endmacro %}
+        <label class="small"><input type="checkbox" class="form-check-input me-1" name="pick_{{ k }}" {{ "checked" if form.get("pick_" ~ k) }}>у базі новіше; все одно взяти з документа</label>{% endif %}{% endfor %}{% endmacro %}
       {% macro head(title) %}{% set b = blocks.get(title) %}{% if b %}
       <div class="bg-info-subtle px-2 py-1 small">
         <strong>Змінено полів: {{ b["items"] | length }}</strong>
-        {% for value, label, text in [("new", "Новий", b.new), ("keep", "Поточний", b.old)] %}<label class="d-block"><input type="radio" class="form-check-input me-1" name="block_{{ b.i }}" value="{{ value }}" {{ "checked" if form.get("block_" ~ b.i, b.default) == value }}><strong>{{ label }}</strong>: {{ text }}</label>{% endfor %}
+        {% for value, label, text in [("new", "Цей документ", b.new), ("keep", "У базі", b.old)] %}<label class="d-block"><input type="radio" class="form-check-input me-1" name="block_{{ b.i }}" value="{{ value }}" {{ "checked" if form.get("block_" ~ b.i, b.default) == value }}><strong>{{ label }}</strong>: {{ text }}</label>{% endfor %}
         <input type="checkbox" class="btn-check" id="ok_{{ b.i }}" name="ok_{{ b.i }}" {{ "checked" if form.get("ok_" ~ b.i) }}>
         <label class="btn btn-sm btn-outline-success ok my-1" for="ok_{{ b.i }}">Підтвердити блок</label>
       </div>{% endif %}{% endmacro %}
       {% if suspects %}<div class="small mb-2 suspect border rounded px-2">Жовті поля звірте з PDF.</div>{% endif %}
+      <fieldset {{ "disabled" if state == "copy" }}>
       {{ grouped(data.keys() | list, cell, data.disability_group or data.police_reason or data.removal_reason or "Інше" in blocks, head) }}
+      </fieldset>
       <div class="sticky-bottom bg-body border-top pt-1">
       <div class="d-flex flex-wrap gap-3 align-items-center">
       {% if known %}<span class="small text-muted">{% for k, v in known.items() %}{{ titles.get(k, "Склад" if k == "composition" else "Служив в армії") }}: <strong>{{ v }}</strong>. {% endfor %}</span>{% endif %}
-      {% for field, title, options in [("composition", "Склад", ["рядовий", "офіцер"]), ("army", "Служив в армії", ["так", "ні"])] if field not in known %}
+      {% for field, title, options in [("composition", "Склад", ["рядовий", "офіцер"]), ("army", "Служив в армії", ["так", "ні"])] if field not in known and state != "copy" %}
       <div class="small"><strong class="me-2">{{ title }}:</strong>{% for o in options %}<label class="me-2"><input type="radio" class="form-check-input me-1" name="{{ field }}" value="{{ o }}" {{ "checked" if form.get(field) == o }}>{{ o }}</label>{% endfor %}</div>
       {% endfor %}
       {% if warnings %}<label><input type="checkbox" class="form-check-input me-2" name="checked">Перевірено</label>{% endif %}
@@ -50,7 +52,7 @@
       <div class="d-flex flex-wrap gap-2 py-2">
         {% if state == "copy" %}<button class="btn btn-warning px-5" name="action" value="duplicate">У «Дублікати»</button>
         {% else %}<button class="btn btn-success px-5" name="action" value="confirm">Підтвердити</button>{% endif %}
-        <button class="btn btn-outline-danger" name="action" value="reject">Відхилити</button>
+        {% if state != "copy" %}<button class="btn btn-outline-danger" name="action" value="reject">Відхилити</button>{% endif %}
     {% else %}
       <div class="d-flex flex-wrap gap-2 sticky-bottom bg-body border-top py-2">
         <button class="btn btn-warning" name="action" value="error">У «Ошибки»</button>
