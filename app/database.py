@@ -1,7 +1,11 @@
 # DATABASE_URL: Railway -> PostgreSQL, ПК и тесты -> SQLite (по умолчанию local.db).
 import os
+from pathlib import Path
 
-from sqlmodel import Session, SQLModel, create_engine, text
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import inspect
+from sqlmodel import Session, create_engine, text
 
 
 def _normalize(url: str) -> str:
@@ -21,11 +25,16 @@ engine = create_engine(
 )
 
 
-def init_db() -> None:
-    """Создаёт отсутствующие таблицы (модели подключаются импортом до вызова)."""
-    from app import models  # noqa: F401  (регистрирует таблицы)
-
-    SQLModel.metadata.create_all(engine)
+def init_db(target=None) -> None:
+    """Доводит схему базы до последней миграции."""
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
+    with (target or engine).begin() as connection:
+        config.attributes["connection"] = connection
+        tables = inspect(connection).get_table_names()
+        if tables and "alembic_version" not in tables:
+            command.stamp(config, "0001")  # база создана до миграций
+        command.upgrade(config, "head")
 
 
 def db_status() -> dict:
