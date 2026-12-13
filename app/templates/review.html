@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Розібрати вхідні{% endblock %}
+{% block content %}
+<h1 class="h4">Розібрати вхідні</h1>
+<div class="alert py-2 {{ 'alert-warning' if test else 'alert-danger' }}">Папка: <strong>{{ "Тест" if test else "РОБОЧА" }}</strong></div>
+{% if msg %}<div class="alert alert-success text-break">{{ msg }}</div>{% endif %}
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+{% if files %}
+<form method="get" action="/review/file">
+  <label class="d-block mb-2"><input type="checkbox" class="form-check-input me-2" checked onchange="document.querySelectorAll('[name=id]').forEach(c => c.checked = this.checked)">Обрати все ({{ files | length }})</label>
+  <div class="list-group mb-3">{% for f in files %}<label class="list-group-item text-break"><input type="checkbox" class="form-check-input me-2" name="id" value="{{ f.id }}" checked>{{ f.name }}</label>{% endfor %}</div>
+  <button class="btn btn-primary btn-lg w-100">Розібрати</button>
+</form>
+{% elif not error %}<p>Вхідних файлів немає. <a href="/upload">Завантажити</a></p>{% endif %}
+{% endblock %}

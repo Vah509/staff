@@ -12,7 +12,7 @@ def test_fresh_and_pre_migration_database(tmp_path):
     assert set(SQLModel.metadata.tables) <= tables
 
     old = create_engine(f"sqlite:///{tmp_path}/old.db")
-    first = [t for n, t in SQLModel.metadata.tables.items() if n not in ("person", "document")]
+    first = [t for n, t in SQLModel.metadata.tables.items() if n not in ("person", "document", "change")]
     SQLModel.metadata.create_all(old, tables=first)
     init_db(old)
     assert {"person", "document", "alembic_version"} <= set(inspect(old).get_table_names())

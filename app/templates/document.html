@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Документ{% endblock %}
+{% block width %}1200px{% endblock %}
+{% block content %}
+{% if doc.person_id %}<a href="/people/{{ doc.person_id }}">До картки людини</a>{% endif %}
+<h1 class="h5 text-break mt-2">{{ doc.file_name }}</h1>
+<p class="small text-muted">Сформовано {{ doc.formed_at.strftime("%d.%m.%Y %H:%M") if doc.formed_at else "—" }} · {{ doc.status }}{% if doc.confirmed_at %} · підтвердив {{ doc.confirmed_by }} {{ doc.confirmed_at.strftime("%d.%m.%Y") }}{% endif %}</p>
+<div class="row g-3">
+  <ul class="col-lg-6 list-unstyled">{% for k, v in doc["values"].items() %}<li class="border-bottom py-1 text-break"><span class="small text-muted">{{ titles.get(k, k) }}</span><br>{{ shown(k, v) or "—" }}</li>{% endfor %}</ul>
+  <div class="col-lg-6 order-first order-lg-last">
+    <a class="btn btn-outline-primary w-100 mb-2" target="_blank" href="/documents/{{ doc.id }}/pdf">Відкрити PDF</a>
+    <iframe class="d-none d-lg-block w-100 border" style="height: 90vh" title="PDF" src="/documents/{{ doc.id }}/pdf"></iframe>
+  </div>
+</div>
+{% endblock %}

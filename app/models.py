@@ -28,6 +28,9 @@ class Person(SQLModel, table=True):
     birth_date: date | None = None
     sex: str = ""
     birth_place: str = ""
+    folder: str = ""  # папка в «особові справи»
+    current: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))  # данные на сейчас
+    dates: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))  # поле: [с даты, источник]
 
 
 class Document(SQLModel, table=True):
@@ -42,8 +45,27 @@ class Document(SQLModel, table=True):
     army_service: bool | None = None
     file_id: str
     file_name: str
+    file_hash: str = ""
+    confirmed_by: str = ""
+    confirmed_at: datetime | None = None
     text: str = ""
     fields: dict = Field(default_factory=dict, sa_column=Column(JSON))  # все пары «поле: значение»
     values: dict = Field(default_factory=dict, sa_column=Column(JSON))  # снимок значений документа
     new_fields: list = Field(default_factory=list, sa_column=Column(JSON))
     missing_fields: list = Field(default_factory=list, sa_column=Column(JSON))
+
+
+class Change(SQLModel, table=True):
+    """Журнал изменений данных человека."""
+    id: int | None = Field(default=None, primary_key=True)
+    person_id: int = Field(foreign_key="person.id", index=True)
+    field: str
+    old: str = ""
+    new: str = ""
+    date_effective: date
+    applied: bool = True
+    author: str = ""
+    source: str  # document / manual
+    document_id: int | None = Field(default=None, foreign_key="document.id")
+    note: str = ""
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

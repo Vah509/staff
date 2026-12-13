@@ -1,0 +1,189 @@
+"""Экран разбора входящих: список, один файл с PDF рядом, подтвердить или отклонить."""
+import io
+import os
+from datetime import date, datetime
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Request
+from fastapi.responses import RedirectResponse, Response
+from sqlmodel import Session, select
+
+from app import intake
+from app.database import engine
+from app.history import conflicts
+from app.models import Person
+from app.drive import TEST_FOLDER, get_source
+from app.parsers.rezerv import DATE_KEYS, LABELS, ParseError, parse
+from app.sources.base import ensure_folder
+from app.sources.gdrive import DriveAuthError, DriveError
+from app.ui import is_test, templates
+from app.upload import inbox_folder
+from app.validate import check
+
+router = APIRouter(prefix="/review")
+TITLES = {"surname": "Прізвище", "name": "Ім'я", "patronymic": "По батькові",
+          **{key: label for label, key in LABELS.items()},
+          "vos_name": "Назва ВОС", "data_status": "Стан даних", "status_badge": "Статус"}
+
+
+def _open(test: bool):
+    """(источник, верхняя папка режима, {id: файл во входящих})."""
+    source = get_source()
+    root = os.environ.get("DRIVE_ROOT_FOLDER_ID", "").strip()
+    if source is None or not root:
+        raise DriveError("Google Диск не налаштовано")
+    inbox = inbox_folder(source, root, test)
+    top = ensure_folder(source, root, TEST_FOLDER) if test else root
+    return source, top, {f.id: f for f in source.list(inbox) if not f.is_folder}
+
+
+def _page(request, name, **ctx):
+    return templates.TemplateResponse(request, name, ctx)
+
+
+def _fail(request, err):
+    text = ("Доступ до Диска минув. Підключіть його знову." if isinstance(err, DriveAuthError)
+            else f"Помилка Диска: {err}")
+    return _page(request, "review.html", error=text, files=[], test=is_test(request), msg="")
+
+
+def _next(queue: list, msg: str):
+    if queue:
+        return RedirectResponse("/review/file?" + urlencode({"id": queue, "msg": msg}, doseq=True), 303)
+    return RedirectResponse("/review?" + urlencode({"msg": msg}), 303)
+
+
+def _shown(key, value):
+    if key in DATE_KEYS:
+        try:
+            return date.fromisoformat(value).strftime("%d.%m.%Y")
+        except ValueError:
+            pass
+    return value
+
+
+def _iso(key, raw, errors):
+    """ДД.ММ.РРРР из формы -> ISO."""
+    if key in DATE_KEYS and raw:
+        try:
+            return datetime.strptime(raw, "%d.%m.%Y").date().isoformat()
+        except ValueError:
+            errors.append(f"{TITLES[key]}: потрібно ДД.ММ.РРРР")
+    return raw
+
+
+def _verify(s, test, parsed, values, extra):
+    """Ошибки, предупреждения и расхождения с текущими данными человека."""
+    formed = parsed.formed_at.date() if parsed.formed_at else None
+    errors, warnings = check(values, formed)
+    person = s.exec(select(Person).where(Person.rnokpp == values.get("rnokpp"), Person.is_test == test)).first()
+    return errors, warnings, conflicts(person, {**values, **extra}, formed or date.today()), person
+
+
+def _show(request, source, test, queue, files, msg="", errors=(), form=None):
+    file = files[queue[0]]
+    data = source.download(file.id)
+    ctx = {"file": file, "queue": queue, "test": test, "msg": msg, "errors": errors,
+           "titles": TITLES, "parsed": None, "form": form or {}}
+    try:
+        parsed = parse(io.BytesIO(data))
+    except ParseError as err:
+        return _page(request, "review_file.html", **{**ctx, "errors": [str(err)]})
+    with Session(engine) as s:
+        ctx["state"] = intake.compare(s, test, parsed, intake.file_hash(data))[0]
+        values = dict(parsed.values)
+        extra = {}
+        if form:
+            values.update({k: _iso(k, form.get(k, "").strip(), []) for k in TITLES})
+            extra = {k: form[k] for k in ("composition", "army") if k in form}
+        _, ctx["warnings"], ctx["conflicts"], person = _verify(s, test, parsed, values, extra)
+        formed = parsed.formed_at
+        ctx["older"] = bool(person and formed and any(c["default"] == "keep" for c in ctx["conflicts"]))
+        ctx["shown"] = _shown
+    ctx["parsed"] = parsed
+    ctx["inputs"] = [(k, TITLES[k], (form or {}).get(k, _shown(k, parsed.values.get(k, "")))) for k in TITLES]
+    return _page(request, "review_file.html", **ctx)
+
+
+@router.get("")
+def review_list(request: Request, msg: str = ""):
+    test = is_test(request)
+    try:
+        files = sorted(_open(test)[2].values(), key=lambda f: f.name)
+    except DriveError as err:
+        return _fail(request, err)
+    return _page(request, "review.html", files=files, test=test, msg=msg, error="")
+
+
+@router.get("/file")
+def review_file(request: Request, msg: str = ""):
+    test = is_test(request)
+    try:
+        source, _, files = _open(test)
+        queue = [i for i in request.query_params.getlist("id") if i in files]
+        if not queue:
+            return _next([], msg or "Оберіть файли")
+        return _show(request, source, test, queue, files, msg)
+    except DriveError as err:
+        return _fail(request, err)
+
+
+@router.get("/pdf")
+def review_pdf(request: Request, id: str):
+    try:
+        source, _, files = _open(is_test(request))
+        if id not in files:
+            return Response(status_code=404)
+        return Response(source.download(id), media_type="application/pdf",
+                        headers={"Content-Disposition": "inline"})
+    except DriveError:
+        return Response(status_code=502)
+
+
+@router.post("/file")
+async def review_action(request: Request):
+    form = await request.form()
+    test = form.get("mode") != "work"  # как было написано на экране
+    action = form.get("action", "")
+    queue = form.getlist("id")
+    try:
+        source, top, files = _open(test)
+        if not queue or queue[0] not in files:
+            return _next([i for i in queue[1:] if i in files], "Файл уже оброблено")
+        file, rest = files[queue[0]], [i for i in queue[1:] if i in files]
+        if action == "skip":
+            return _next(rest, "")
+        data = source.download(file.id)
+        digest = intake.file_hash(data)
+        try:
+            parsed = parse(io.BytesIO(data))
+        except ParseError:
+            parsed = None
+        with Session(engine) as s:
+            if action in ("reject", "duplicate") and parsed or action == "error":
+                where = intake.set_aside(s, source, top, test, file, parsed, digest, action)
+                return _next(rest, f"Переміщено: {where}")
+            if action != "confirm" or not parsed:
+                return _next(queue, "")
+            values = {**parsed.values, **{k: form.get(k, "").strip() for k in TITLES}}
+            errors = []
+            values.update({k: _iso(k, values[k], errors) for k in DATE_KEYS})
+            extra = {k: form[k] for k in ("composition", "army") if form.get(k)}
+            more, warnings, found, _ = _verify(s, test, parsed, values, extra)
+            errors += more
+            if (warnings or found) and not form.get("checked"):
+                errors.append("Перегляньте попередження й розбіжності та позначте «Перевірено»")
+            if form.get("composition") not in ("рядовий", "офіцер"):
+                errors.append("Оберіть склад")
+            if form.get("army") not in ("так", "ні"):
+                errors.append("Вкажіть, чи служив в армії")
+            if intake.compare(s, test, parsed, digest)[0] == "copy":
+                errors.append("Це повна копія: перемістіть у «Дублікати»")
+            if errors:
+                return _show(request, source, test, queue, files, errors=errors, form=dict(form))
+            picks = {c["key"]: form.get("pick_" + c["key"], c["default"]) for c in found}
+            where = intake.confirm(s, source, top, test, file, parsed, digest, values, form["composition"],
+                                   form["army"] == "так", request.session.get("email", ""), picks)
+        return _next(rest, f"Збережено: {where}")
+    except DriveError as err:
+        return _fail(request, err)

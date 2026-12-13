@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ person.surname }}{% endblock %}
+{% block content %}
+<h1 class="h4">{{ person.surname }} {{ person.name }} {{ person.patronymic }}</h1>
+<p class="text-muted">РНОКПП {{ person.rnokpp }}{{ " · тест" if person.is_test }}</p>
+{% for e in errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+{% if edit %}
+<form method="post" action="/people/{{ person.id }}">
+  <label class="form-label fw-bold">Діє з</label><input type="date" class="form-control mb-2" name="on" value="{{ today }}" required>
+  <label class="form-label fw-bold">Підстава (примітка)</label><input class="form-control mb-3" name="note" value="{{ form.get('note', '') }}">
+  {% for k in editable %}<label class="form-label small text-muted mb-0">{{ titles[k] }}</label>
+  <input class="form-control mb-2" name="{{ k }}" value="{{ form.get(k, shown(k, person.current.get(k, ''))) }}">{% endfor %}
+  <label class="d-block my-2"><input type="checkbox" class="form-check-input me-2" name="checked">Перевірено</label>
+  <button class="btn btn-success w-100">Зберегти</button>
+  <a class="btn btn-link w-100" href="/people/{{ person.id }}">Скасувати</a>
+</form>
+{% else %}
+<a class="btn btn-outline-primary w-100 mb-3" href="?edit=1">Змінити вручну</a>
+<ul class="list-group mb-4">{% for k in keys %}
+  <li class="list-group-item text-break"><div class="small text-muted">{{ titles[k] }}</div>{{ shown(k, person.current.get(k, "")) or "—" }}
+  {% if history.get(k, []) | length > 1 or history.get(k, []) | selectattr("source", "equalto", "manual") | list %}
+  <details><summary title="Історія">🕘</summary>
+    {% for c in history[k] %}<div class="small border-top py-1">{{ c.date_effective.strftime("%d.%m.%Y") }}: {{ shown(k, c.old) or "—" }} → <strong>{{ shown(k, c.new) or "—" }}</strong>{{ " (лише в історії)" if not c.applied }}<br>
+      {% if c.document_id %}<a href="/documents/{{ c.document_id }}">за документом</a>{% else %}вручну{% if c.note %}: {{ c.note }}{% endif %}{% endif %} · {{ c.author or "невідомо" }} · внесено {{ c.created_at.strftime("%d.%m.%Y") }}</div>{% endfor %}
+  </details>{% endif %}</li>{% endfor %}
+</ul>
+<h2 class="h6">Документи</h2>
+<div class="list-group">{% for d in docs %}<a class="list-group-item list-group-item-action text-break" href="/documents/{{ d.id }}">{{ d.file_name }} <span class="badge text-bg-secondary">{{ d.status }}</span></a>{% endfor %}</div>
+{% endif %}
+{% endblock %}

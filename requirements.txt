@@ -11,3 +11,4 @@ itsdangerous
 cryptography
 tzdata
 alembic
+pdfplumber==0.11.10

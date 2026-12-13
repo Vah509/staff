@@ -44,9 +44,9 @@ class LocalSource:
         target.write_bytes(data)
         return self._rel(target)
 
-    def move(self, file_id: str, new_folder_id: str) -> str:
+    def move(self, file_id: str, new_folder_id: str, name: str | None = None) -> str:
         src = self._path(file_id)
-        target = self._free_name(self._path(new_folder_id), src.name)
+        target = self._free_name(self._path(new_folder_id), Path(name or src.name).name)
         shutil.move(str(src), str(target))
         return self._rel(target)
 
