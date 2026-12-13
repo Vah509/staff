@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Документ{% endblock %}
-{% block width %}1700px{% endblock %}
+{% block width %}100%{% endblock %}
 {% from "_groups.html" import grouped %}
 {% block content %}
 {% if doc.person_id %}<a href="/people/{{ doc.person_id }}">До картки людини</a>{% endif %}
 <h1 class="h5 text-break mt-2">{{ doc.file_name }}</h1>
 <p class="small text-muted">Сформовано {{ doc.formed_at.strftime("%d.%m.%Y %H:%M") if doc.formed_at else "—" }} · {{ doc.status }}{% if doc.confirmed_at %} · підтвердив {{ doc.confirmed_by }} {{ doc.confirmed_at.strftime("%d.%m.%Y") }}{% endif %}</p>
-<div class="row g-3">
-  <div class="col-lg-7">{% set data = doc["values"] %}
+<div class="split">
+  <div class="pane-data">{% set data = doc["values"] %}
     {% macro cell(k) %}<div class="small text-muted">{{ titles[k] }}</div>{{ shown(k, data[k]) or "—" }}{% endmacro %}
     {{ grouped(data.keys() | list, cell) }}</div>
-  <div class="col-lg-5 order-first order-lg-last">
-    <a class="btn btn-outline-primary w-100 mb-2" target="_blank" href="/documents/{{ doc.id }}/pdf">Відкрити PDF</a>
-    <iframe class="d-none d-lg-block w-100 border" style="height: 90vh" title="PDF" src="/documents/{{ doc.id }}/pdf"></iframe>
-  </div>
+  <div class="pane-handle"></div>
+  <div class="pane-pdf"><iframe title="PDF" data-src="/documents/{{ doc.id }}/pdf"></iframe></div>
 </div>
+<a class="btn btn-outline-primary w-100 mb-2 d-lg-none" target="_blank" href="/documents/{{ doc.id }}/pdf">Відкрити PDF</a>
+{% include "_split.html" %}
 {% endblock %}

@@ -1,0 +1,37 @@
+{# Два окна: .split > .pane-data + .pane-handle + .pane-pdf; граница двигается мышью #}
+<style>
+.pane-handle,.pane-pdf{display:none}
+@media (min-width:992px){
+  .split{display:flex;min-height:400px}
+  .pane-data{width:var(--left,40%);flex:none;overflow-y:auto;padding-right:.5rem}
+  .pane-handle{display:block;flex:none;width:10px;cursor:col-resize;background:var(--bs-border-color);border-radius:5px;touch-action:none}
+  .pane-handle:hover{background:var(--bs-primary)}
+  .pane-pdf{display:block;flex:1;min-width:0;padding-left:.5rem}
+  .pane-pdf iframe{width:100%;height:100%;border:1px solid var(--bs-border-color)}
+  .split.dragging{user-select:none}.split.dragging iframe{pointer-events:none}
+}
+</style>
+<script>
+(() => {
+  const split = document.querySelector('.split'), handle = split.querySelector('.pane-handle'),
+        frame = split.querySelector('iframe'), wide = matchMedia('(min-width:992px)');
+  const set = p => split.style.setProperty('--left', Math.min(75, Math.max(25, p)) + '%');
+  const fit = () => {
+    split.style.height = wide.matches ? (innerHeight - split.getBoundingClientRect().top - scrollY - 8) + 'px' : '';
+    if (wide.matches && !frame.src) frame.src = frame.dataset.src;
+  };
+  try { const saved = parseFloat(localStorage.getItem('split')); if (saved) set(saved); } catch (e) {}
+  handle.onpointerdown = e => { handle.setPointerCapture(e.pointerId); split.classList.add('dragging'); };
+  handle.onpointermove = e => {
+    if (!split.classList.contains('dragging')) return;
+    const box = split.getBoundingClientRect();
+    set((e.clientX - box.left) / box.width * 100);
+  };
+  handle.onpointerup = handle.onpointercancel = () => {
+    split.classList.remove('dragging');
+    try { localStorage.setItem('split', parseFloat(split.style.getPropertyValue('--left'))); } catch (e) {}
+  };
+  handle.ondblclick = () => { set(40); try { localStorage.removeItem('split'); } catch (e) {} };
+  addEventListener('resize', fit); fit();
+})();
+</script>

@@ -1,10 +1,19 @@
 {# Поля группами; cell(key) рисует содержимое одной ячейки #}
-{% macro grouped(keys, cell) %}
+{% macro grouped(keys, cell, open_other=true) %}
+<style>
+.groups{container-type:inline-size}
+.fields{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4rem .5rem;padding:.5rem}
+.f2{grid-column:span 2}.f3{grid-column:span 3}.f4{grid-column:span 4}.f6{grid-column:span 6}
+.suspect{background:var(--bs-warning-bg-subtle)!important;border-color:var(--bs-warning)!important}
+@container (max-width:520px){.f2{grid-column:span 3}.f4{grid-column:span 6}}
+</style>
+<div class="groups">
 {% for title, fields in groups %}
   {% set visible = fields | selectattr("0", "in", keys) | list %}
-  {% if visible %}<section class="card mb-2"><div class="card-header py-1 small fw-bold">{{ title }}</div>
-  <div class="card-body py-2"><div class="row g-2">
-    {% for key, width in visible %}<div class="col-{{ 6 if width <= 4 else 12 }} col-md-{{ width }} text-break">{{ cell(key) }}</div>{% endfor %}
-  </div></div></section>{% endif %}
+  {% if visible %}<details class="card mb-2" {{ "open" if title != "Інше" or open_other }}>
+  <summary class="card-header py-1 small fw-bold">{{ title }}</summary>
+  <div class="fields">{% for key, width in visible %}<div class="f{{ width }} text-break">{{ cell(key) }}</div>{% endfor %}</div>
+  </details>{% endif %}
 {% endfor %}
+</div>
 {% endmacro %}

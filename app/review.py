@@ -25,20 +25,34 @@ TITLES = {"surname": "Прізвище", "name": "Ім'я", "patronymic": "По 
           **{key: label for label, key in LABELS.items()},
           "vos_name": "Назва ВОС", "data_status": "Стан даних", "status_badge": "Статус"}
 
-# (группа, [(поле, ширина из 12 на широком экране)])
+# (группа, [(поле, ширина из 6 долей колонки: 2 короткое, 3 среднее, 6 длинное)])
 GROUPS = [
-    ("Особа", [("surname", 4), ("name", 4), ("patronymic", 4), ("birth_date", 3), ("rnokpp", 3),
-               ("phone", 3), ("email", 3), ("residence_address", 12)]),
-    ("Військовий облік", [("category", 6), ("rank", 3), ("vos", 3), ("vos_name", 12), ("tck", 12),
-                          ("registry_number", 6), ("removal_reason", 6)]),
-    ("Відстрочка та строк дії", [("deferral_type", 6), ("deferral_until", 3), ("valid_until", 3)]),
-    ("ВЛК та інвалідність", [("vlk_decision", 9), ("vlk_date", 3), ("disability_group", 3),
-                             ("disability_reason", 6), ("disability_until", 3)]),
-    ("Інше", [("police_reason", 9), ("police_date", 3), ("status_badge", 4), ("data_status", 5),
-              ("data_updated", 3)]),
+    ("Людина", [("surname", 2), ("name", 2), ("patronymic", 2), ("birth_date", 3), ("rnokpp", 3)]),
+    ("Контакти", [("phone", 2), ("email", 4), ("residence_address", 6)]),
+    ("Облік", [("rank", 2), ("vos", 2), ("category", 2), ("vos_name", 6), ("tck", 6), ("registry_number", 3)]),
+    ("Строки і ВЛК", [("deferral_type", 2), ("deferral_until", 2), ("valid_until", 2),
+                      ("vlk_decision", 4), ("vlk_date", 2)]),
+    ("Інше", [("disability_group", 3), ("disability_until", 3), ("disability_reason", 6), ("police_reason", 6),
+              ("police_date", 2), ("data_updated", 2), ("status_badge", 6), ("data_status", 6),
+              ("removal_reason", 6)]),
     ("Служба", [("composition", 3), ("army", 3)]),
 ]
-templates.env.globals.update(groups=GROUPS)
+LONG = {"residence_address", "vos_name", "tck", "vlk_decision", "police_reason", "disability_reason",
+        "removal_reason"}
+OFFICERS = ("лейтенант", "капітан", "майор", "полковник", "генерал")
+
+
+def _suspects(v: dict, missing: list) -> set:
+    """Поля, которые стоит сверить с PDF."""
+    out = {LABELS[name] for name in missing if name in LABELS}
+    if v.get("deferral_type") and not v.get("deferral_until"):
+        out.add("deferral_until")
+    if v.get("residence_address", "").rstrip().endswith(("кв.", "б.", ",")):
+        out.add("residence_address")
+    return out
+
+
+templates.env.globals.update(groups=GROUPS, long_fields=LONG)
 
 
 def _open(test: bool):
@@ -116,6 +130,10 @@ def _show(request, source, test, queue, files, msg="", errors=(), form=None):
         ctx["older"] = bool(person and formed and any(c["default"] == "keep" for c in ctx["conflicts"]))
         ctx["shown"] = _shown
     ctx["parsed"] = parsed
+    ctx["suspects"] = _suspects(parsed.values, parsed.missing_fields)
+    rank = parsed.values.get("rank", "").lower()
+    if not form and rank:  # предложение, человек может изменить
+        ctx["form"] = {"composition": "офіцер" if any(o in rank for o in OFFICERS) else "рядовий"}
     ctx["inputs"] = [(k, TITLES[k], (form or {}).get(k, _shown(k, parsed.values.get(k, "")))) for k in TITLES]
     return _page(request, "review_file.html", **ctx)
 
