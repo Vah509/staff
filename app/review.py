@@ -342,6 +342,8 @@ async def review_action(request: Request):
                 return _show(request, source, test, queue, files, errors=errors, form=dict(form))
             where = intake.confirm(s, source, top, test, file, parsed, digest, values, chosen["composition"],
                                    chosen["army"] == "так", request.session.get("email", ""), picks)
+            from app.refs import sync_all  # refs імпортує review
+            sync_all(s)
         return _next(rest, f"Збережено: {where}")
     except DriveError as err:
         return _fail(request, err)

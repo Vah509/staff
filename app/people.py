@@ -101,6 +101,8 @@ async def save(request: Request, pid: int):
         record(s, person, changed, on, request.session.get("email", ""), "manual",
                note=form.get("note", "").strip(), picks={k: "new" for k in changed})
         s.commit()
+        from app.refs import sync_all
+        sync_all(s)
     return RedirectResponse(f"/people/{pid}", 303)
 
 

@@ -27,3 +27,13 @@ def test_sync_usage_and_delete_rule(tmp_path, monkeypatch):
     refs.change(None, "rank", "delete", spare, "", "", "", 0)
     with Session(engine) as s:
         assert s.get(Ref, spare) is None and s.get(Ref, rid)
+
+
+def test_options_list(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/o.db")
+    init_db(engine)
+    monkeypatch.setattr(refs.review, "engine", engine)
+    with Session(engine) as s:
+        s.add(Person(rnokpp="1", surname="Тест", name="Т", current={"oberig.tck": "ТЦК А"}))
+        s.commit()
+    assert [r["name"] for r in refs.options("tck")] == ["ТЦК А"]

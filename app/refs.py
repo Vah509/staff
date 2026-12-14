@@ -66,6 +66,22 @@ def index(request: Request):
         return templates.TemplateResponse(request, "refs.html", {"kind": "", "kinds": KINDS, "counts": counts})
 
 
+def sync_all(s: Session) -> None:
+    """Нові значення з щойно збереженої анкети."""
+    for kind in KINDS:
+        sync(s, kind)
+
+
+@router.get("/refs/{kind}/list")
+def options(kind: str):
+    if kind not in KINDS:
+        return []
+    with Session(review.engine) as s:
+        sync(s, kind)
+        rows = sorted(s.exec(select(Ref).where(Ref.kind == kind)), key=lambda r: _norm(r.name))
+        return [r.model_dump(include={"name", "extra", "aliases", "hidden"}) for r in rows]
+
+
 @router.get("/refs/{kind}")
 def table(request: Request, kind: str):
     if kind not in KINDS:

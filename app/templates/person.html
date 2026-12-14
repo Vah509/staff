@@ -32,4 +32,5 @@
 <h2 class="h6">Документи</h2>
 <div class="list-group">{% for d in docs %}<a class="list-group-item list-group-item-action text-break" href="/documents/{{ d.id }}">{{ d.file_name }} <span class="badge text-bg-secondary">{{ d.status }}</span></a>{% endfor %}</div>
 {% endif %}
+{% if edit %}{% include "_picker.html" %}{% endif %}
 {% endblock %}
