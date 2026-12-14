@@ -69,3 +69,13 @@ class Change(SQLModel, table=True):
     document_id: int | None = Field(default=None, foreign_key="document.id")
     note: str = ""
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class Ref(SQLModel, table=True):
+    """Запис довідника."""
+    id: int | None = Field(default=None, primary_key=True)
+    kind: str = Field(index=True)
+    name: str
+    extra: str = ""  # склад звання, назва ВОС
+    aliases: str = ""  # інші написання, по одному в рядку
+    hidden: bool = False

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+{% if not kind %}
+<h1 class="h5">Довідники</h1>
+<div class="list-group">{% for k, v in kinds.items() %}
+  <a class="list-group-item list-group-item-action d-flex justify-content-between" href="/refs/{{ k }}">{{ v[0] }}<span class="badge text-bg-secondary">{{ counts[k] }}</span></a>{% endfor %}
+</div>
+{% else %}
+<a href="/refs">← Довідники</a>
+<h1 class="h5 mt-2">{{ kinds[kind][0] }}</h1>
+{% if message %}<div class="alert alert-warning">{{ message }}
+  {% for p in used %}<div><a href="/people/{{ p.id }}">{{ p.surname }} {{ p.name }} {{ p.patronymic }}</a>{% if p.is_test %} (тест){% endif %}</div>{% endfor %}</div>{% endif %}
+<form method="post" class="mb-3">
+  <input class="form-control mb-1" name="name" placeholder="Нова назва" required>
+  {% if kinds[kind][2] %}<input class="form-control mb-1" name="extra" placeholder="{{ kinds[kind][2] }}">{% endif %}
+  <button class="btn btn-primary btn-sm" name="action" value="add">Додати</button>
+</form>
+{% for r in rows %}
+<details class="border rounded p-2 mb-2"><summary class="text-break{% if r.hidden %} text-muted{% endif %}">{{ r.name }}{% if r.extra %} · {{ r.extra }}{% endif %}{% if r.hidden %} (приховано){% endif %}</summary>
+  <form method="post" class="mt-2">
+    <input type="hidden" name="rid" value="{{ r.id }}">
+    <textarea class="form-control mb-1" name="name" rows="2" aria-label="Назва">{{ r.name }}</textarea>
+    {% if kinds[kind][2] %}<input class="form-control mb-1" name="extra" value="{{ r.extra }}" placeholder="{{ kinds[kind][2] }}">{% endif %}
+    <label class="small text-muted">Інші написання (по одному в рядку)</label>
+    <textarea class="form-control mb-2" name="aliases" rows="2">{{ r.aliases }}</textarea>
+    <button class="btn btn-success btn-sm" name="action" value="save">Зберегти</button>
+    <button class="btn btn-outline-secondary btn-sm" name="action" value="hide">{{ "Повернути" if r.hidden else "Приховати" }}</button>
+    <button class="btn btn-outline-danger btn-sm" name="action" value="delete">Видалити</button>
+    {% if rows|length > 1 %}<div class="input-group input-group-sm mt-2">
+      <select class="form-select" name="into">{% for o in rows if o.id != r.id %}<option value="{{ o.id }}">{{ o.name|truncate(50) }}</option>{% endfor %}</select>
+      <button class="btn btn-outline-primary" name="action" value="merge">Об’єднати з</button></div>{% endif %}
+  </form>
+</details>
+{% else %}<p class="text-muted">Записів ще немає.</p>{% endfor %}
+{% endif %}
+{% endblock %}
