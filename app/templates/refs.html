@@ -15,12 +15,16 @@
   {% if kinds[kind][2] %}<input class="form-control mb-1" name="extra" placeholder="{{ kinds[kind][2] }}">{% endif %}
   <button class="btn btn-primary btn-sm" name="action" value="add">Додати</button>
 </form>
+<input class="form-control mb-2" type="search" id="find" placeholder="Пошук">
+{% set two = kinds[kind][2] %}
+{% if two %}<div class="row g-2 small fw-bold px-2 mb-1"><div class="col-6">Назва</div><div class="col-6">{{ two }}</div></div>{% endif %}
+<p class="text-muted d-none" id="none">Нічого не знайдено.</p>
 {% for r in rows %}
-<details class="border rounded p-2 mb-2"><summary class="text-break{% if r.hidden %} text-muted{% endif %}">{{ r.name }}{% if r.extra %} · {{ r.extra }}{% endif %}{% if r.hidden %} (приховано){% endif %}</summary>
+<details class="ref border rounded p-2 mb-2" data-s="{{ r.name }} {{ r.extra }} {{ r.aliases }}"><summary class="text-break{% if r.hidden %} text-muted{% endif %}">{% if two %}<div class="row g-2 d-inline-flex align-top" style="width:calc(100% - 1rem)"><div class="col-6">{{ r.name }}{% if r.hidden %} (приховано){% endif %}</div><div class="col-6">{{ r.extra or "—" }}</div></div>{% else %}{{ r.name }}{% if r.hidden %} (приховано){% endif %}{% endif %}</summary>
   <form method="post" class="mt-2">
     <input type="hidden" name="rid" value="{{ r.id }}">
     <textarea class="form-control mb-1" name="name" rows="2" aria-label="Назва">{{ r.name }}</textarea>
-    {% if kinds[kind][2] %}<input class="form-control mb-1" name="extra" value="{{ r.extra }}" placeholder="{{ kinds[kind][2] }}">{% endif %}
+    {% if two %}<label class="small text-muted">{{ two }}</label><textarea class="form-control mb-1" name="extra" rows="2">{{ r.extra }}</textarea>{% endif %}
     <label class="small text-muted">Інші написання (по одному в рядку)</label>
     <textarea class="form-control mb-2" name="aliases" rows="2">{{ r.aliases }}</textarea>
     <button class="btn btn-success btn-sm" name="action" value="save">Зберегти</button>
@@ -32,5 +36,19 @@
   </form>
 </details>
 {% else %}<p class="text-muted">Записів ще немає.</p>{% endfor %}
+<script>
+(function(){
+  // без розділових знаків; у довгих слів відкидаємо закінчення, щоб знаходити схожі форми
+  var norm=function(t){return t.toLowerCase().replace(/[-’'ʼ".,()№]/g,'').replace(/\s+/g,' ').trim();};
+  var box=document.getElementById('find');
+  box.addEventListener('input',function(){
+    var words=norm(box.value).split(' ').map(function(w){return w.length>4?w.slice(0,-2):w;}), shown=0;
+    var rows=document.querySelectorAll('.ref');
+    rows.forEach(function(r){var t=norm(r.dataset.s), ok=words.every(function(w){return t.indexOf(w)>=0;});
+      r.classList.toggle('d-none',!ok); if(ok)shown++;});
+    document.getElementById('none').classList.toggle('d-none',shown>0||!rows.length);
+  });
+})();
+</script>
 {% endif %}
 {% endblock %}

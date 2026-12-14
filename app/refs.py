@@ -12,7 +12,7 @@ router = APIRouter()
 KINDS = {
     "rank": ("Звання", ["rezerv.rank"], "Склад (рядовий / офіцер)"),
     "vos": ("ВОС", ["rezerv.vos"], "Назва ВОС"),
-    "tck": ("ТЦК та СП", ["rezerv.tck", "oberig.tck"], ""),
+    "tck": ("ТЦК та СП", ["rezerv.tck", "oberig.tck"], "Адреса ТЦК"),
     "category": ("Категорії обліку", ["rezerv.category", "oberig.category"], ""),
     "removal": ("Підстави зняття/виключення", ["rezerv.removal_reason", "oberig.removal_reason"], ""),
     "deferral": ("Відстрочки", ["rezerv.deferral_type", "oberig.deferral_type"], ""),
