@@ -8,38 +8,48 @@
   document.querySelectorAll('input[name],textarea[name]').forEach(function(input){
     var parts=input.name.split('.'), kind=KIND[parts.pop()];
     if(!kind||input.type==='hidden')return;
-    var rows=[], bar=el('div','d-flex gap-1 mt-1'), pick=el('button','btn btn-outline-secondary btn-sm','▾ З довідника'),
-        add=el('button','btn btn-outline-primary btn-sm d-none','＋ Додати в довідник'),
-        box=el('div','border rounded p-1 mt-1 d-none'), find=el('input','form-control form-control-sm mb-1'),
-        list=el('div','list-group');
-    pick.type=add.type='button'; find.placeholder='Пошук'; list.style.maxHeight='14rem'; list.style.overflowY='auto';
-    bar.append(pick,add); box.append(find,list);
-    var anchor=input.closest('div').querySelector('.swap')||input; anchor.after(bar,box);
-    function known(){return rows.some(function(r){return [r.name].concat(r.aliases.split('\n')).some(function(n){return same(n,input.value);});});}
-    function check(){add.classList.toggle('d-none',!input.value.trim()||input.value.trim()==='-'||known());}
+    var rows=[], line=el('div','d-flex gap-1 align-items-start'), box=el('div','position-relative flex-grow-1'),
+        arrow=el('button','btn btn-link btn-sm position-absolute top-0 end-0 text-secondary text-decoration-none','▼'),
+        add=el('button','btn btn-outline-primary btn-sm','＋'),
+        list=el('div','list-group position-absolute w-100 shadow bg-body d-none');
+    arrow.type=add.type='button'; arrow.setAttribute('aria-label','Відкрити список');
+    add.title='Новий запис'; add.setAttribute('aria-label','Новий запис');
+    list.style.cssText='max-height:16rem;overflow-y:auto;z-index:20';
+    input.setAttribute('autocomplete','off'); input.style.paddingRight='2.2rem';
+    input.before(line); box.append(input,arrow,list); line.append(box,add);
+    function names(r){return [r.name].concat(r.aliases.split('\n'));}
+    function known(v){return rows.some(function(r){return names(r).some(function(n){return same(n,v);});});}
+    function close(){list.classList.add('d-none');}
+    function fire(){input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}
     function set(r){
       input.value=r.name;
       var extra=document.getElementsByName(parts.concat('vos_name').join('.'))[0];
       if(kind==='vos'&&extra&&r.extra){extra.value=r.extra;}
-      input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));
-      box.classList.add('d-none');check();
+      fire();close();
     }
-    function draw(){
+    function draw(query){
+      var words=norm(query).split(' ');
       list.textContent='';
-      rows.filter(function(r){return !r.hidden&&norm(r.name+' '+r.extra+' '+r.aliases).indexOf(norm(find.value))>=0;})
+      rows.filter(function(r){var t=norm(r.name+' '+r.extra+' '+r.aliases);
+          return !r.hidden&&words.every(function(w){return t.indexOf(w)>=0;});})
         .forEach(function(r){var b=el('button','list-group-item list-group-item-action text-break',r.extra&&kind==='vos'?r.name+' · '+r.extra:r.name);
           b.type='button';b.onclick=function(){set(r);};list.append(b);});
-      if(!list.children.length)list.append(el('div','small text-muted p-2','Нічого не знайдено'));
+      if(!list.children.length)list.append(el('div','list-group-item small text-muted','Нічого не знайдено'));
+      list.classList.remove('d-none');
     }
-    function load(){return fetch('/refs/'+kind+'/list').then(function(r){return r.json();}).then(function(d){rows=d;check();draw();});}
-    pick.onclick=function(){box.classList.toggle('d-none');find.value='';load();};
+    function load(){return fetch('/refs/'+kind+'/list').then(function(r){return r.json();}).then(function(d){rows=d;});}
+    arrow.onclick=function(){if(list.classList.contains('d-none'))load().then(function(){draw('');});else close();};
     add.onclick=function(){
-      var body=new FormData();body.append('action','add');body.append('name',input.value.trim());
-      fetch('/refs/'+kind,{method:'POST',body:body}).then(load);
+      var value=(prompt('Новий запис у довідник',known(input.value)?'':input.value.trim())||'').trim();
+      if(!value)return;
+      var body=new FormData();body.append('action','add');body.append('name',value);
+      fetch('/refs/'+kind,{method:'POST',body:body}).then(load).then(function(){input.value=value;fire();close();});
     };
-    find.addEventListener('input',draw);
-    find.addEventListener('keydown',function(e){if(e.key==='Enter')e.preventDefault();});
-    input.addEventListener('input',check);
+    input.addEventListener('input',function(e){if(e.isTrusted)draw(input.value);});
+    input.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+    document.addEventListener('click',function(e){if(!line.contains(e.target))close();});
+    new MutationObserver(function(){line.classList.toggle('d-none',input.classList.contains('d-none'));})
+      .observe(input,{attributes:true,attributeFilter:['class']});
     load();
   });
 })();
