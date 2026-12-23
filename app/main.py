@@ -15,6 +15,7 @@ from app.refs import router as refs_router
 from app.review import router as review_router
 from app.ui import is_test, templates
 from app.upload import router as upload_router
+from app.telegram import router as telegram_router
 
 
 
@@ -50,6 +51,7 @@ app.include_router(review_router)
 app.include_router(people_router)
 app.include_router(refs_router)
 app.include_router(firms_router)
+app.include_router(telegram_router)
 
 
 @app.get("/health")
@@ -65,7 +67,7 @@ def health_db():
 @app.post("/mode")
 def toggle_mode(request: Request, back: str = Form("/")):
     request.session["test"] = not is_test(request)
-    return RedirectResponse(back if back in ("/", "/upload", "/review", "/people", "/drive") else "/drive", status_code=303)
+    return RedirectResponse(back if back in ("/", "/upload", "/review", "/people", "/drive", "/telegram") else "/drive", status_code=303)
 
 
 @app.get("/privacy")

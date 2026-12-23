@@ -19,7 +19,7 @@
   </header>
   <nav class="bg-body-secondary border-bottom">
     <div class="container d-flex flex-wrap gap-2 py-2" style="max-width: 640px">
-      {% for href, label in [("/", "Головна"), ("/upload", "Завантаження"), ("/review", "Розбір"), ("/people", "Люди"), ("/refs", "Довідники"), ("/firms", "Фірми"), ("/drive", "Google Диск")] %}
+      {% for href, label in [("/", "Головна"), ("/upload", "Завантаження"), ("/telegram", "Telegram"), ("/review", "Розбір"), ("/people", "Люди"), ("/refs", "Довідники"), ("/firms", "Фірми"), ("/drive", "Google Диск")] %}
       {% set active = request.url.path == href or (href != "/" and request.url.path.startswith(href)) %}
       <a class="btn flex-fill px-1 {{ 'btn-primary' if active else 'btn-light border border-secondary' }}" href="{{ href }}">{{ label }}</a>
       {% endfor %}

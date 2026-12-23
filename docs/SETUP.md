@@ -1,5 +1,7 @@
 # Инфраструктура (без секретов)
 
+Telegram-бот (Cloudflare): переменные `BOT_WORKER_URL`, `BOT_SECRET`; шаги в `TELEGRAM.md`.
+
 ## GitHub
 - Репозиторий `Vah509/staff`, ветка `main`; сейчас публичный (на время разработки), перед реальными данными сделать приватным.
 - Секреты Actions: `TELEGRAM_TOKEN`, `TELEGRAM_TO`.

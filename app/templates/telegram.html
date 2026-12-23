@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Telegram{% endblock %}
+{% block content %}
+<h1 class="h4">Telegram</h1>
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+{% if not ready %}<div class="alert alert-warning">Спочатку додайте в Railway змінні BOT_WORKER_URL і BOT_SECRET (інструкція: docs/TELEGRAM.md).</div>
+{% else %}
+<form method="post" action="/telegram/fetch" class="mb-3">
+  <input type="hidden" name="mode" value="{{ 'test' if test else 'work' }}">
+  <button class="btn btn-primary w-100">Отримати нові документи</button>
+  <div class="form-text">Чекають: {{ waiting|length }}. Потраплять у {{ "тестові" if test else "РОБОЧІ" }} «Вхідні», потім <a href="/review">Розбір</a>.</div>
+</form>
+<h2 class="h5">Файли</h2>
+<ul class="list-group mb-4">{% for f in log %}
+  <li class="list-group-item"><div class="text-break">{{ f.name }}</div>
+    <div class="small text-muted">{{ f.by }} · прийнято {{ f.received }} · {% if f.downloaded %}завантажено {{ f.downloaded }}{% else %}чекає{% endif %}</div></li>
+  {% else %}<li class="list-group-item">Ще нічого не надсилали</li>{% endfor %}
+</ul>
+<h2 class="h5">Налаштування</h2>
+<form method="post" action="/telegram/connect" class="input-group mb-2">
+  <input class="form-control" type="password" name="token" placeholder="Токен від BotFather" required autocomplete="off">
+  <button class="btn btn-outline-primary">Підключити</button>
+</form>
+<form method="post" action="/telegram/link" class="input-group">
+  <input class="form-control" name="bot" placeholder="Ім'я бота (…bot)" value="{{ request.session.get('bot', '') }}" required>
+  <button class="btn btn-outline-primary">Прив'язати мій Telegram</button>
+</form>
+{% endif %}
+{% endblock %}
