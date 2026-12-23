@@ -9,6 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.auth import AuthMiddleware, router as auth_router
 from app.database import db_status, init_db
 from app.drive import router as drive_router
+from app.firms import router as firms_router
 from app.people import router as people_router
 from app.refs import router as refs_router
 from app.review import router as review_router
@@ -48,6 +49,7 @@ app.include_router(upload_router)
 app.include_router(review_router)
 app.include_router(people_router)
 app.include_router(refs_router)
+app.include_router(firms_router)
 
 
 @app.get("/health")

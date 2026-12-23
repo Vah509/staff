@@ -3,6 +3,26 @@
 {% block content %}
 <p class="small"><a href="/fields">Довжина полів</a></p>
 <h1 class="h4">Люди: {{ people | length }}{{ " (тест)" if is_test(request) }}</h1>
-<div class="list-group">{% for p in people %}<a class="list-group-item list-group-item-action" href="/people/{{ p.id }}">{{ p.surname }} {{ p.name }} {{ p.patronymic }}</a>{% endfor %}</div>
+<input id="q" type="search" class="form-control mb-2" placeholder="Пошук за прізвищем, ім’ям, по батькові" autocomplete="off">
+<div class="list-group" id="list">{% for p in people %}<a class="list-group-item list-group-item-action" href="/people/{{ p.id }}">{{ p.surname }} {{ p.name }} {{ p.patronymic }}</a>{% endfor %}</div>
 {% if not people %}<p>Ще нікого немає. <a href="/review">Розібрати вхідні</a></p>{% endif %}
+<p id="none" class="d-none">Нікого не знайдено</p>
+<script>
+(() => {
+  const q = document.getElementById('q'), rows = [...document.querySelectorAll('#list a')];
+  const norm = s => s.toLowerCase().replace(/[’ʼ`]/g, "'").replace(/\s+/g, ' ').trim();
+  const filter = () => {
+    const words = norm(q.value).split(' ');
+    let found = 0;
+    for (const a of rows) {
+      const hit = words.every(w => norm(a.textContent).includes(w));
+      a.classList.toggle('d-none', !hit);
+      found += hit;
+    }
+    document.getElementById('none').classList.toggle('d-none', found > 0 || !rows.length);
+  };
+  q.addEventListener('input', filter);
+  filter();
+})();
+</script>
 {% endblock %}

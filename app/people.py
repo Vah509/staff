@@ -13,6 +13,12 @@ from app.ui import is_test, templates
 from app.validate import check
 
 router = APIRouter()
+_ABC = {c: i for i, c in enumerate("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя")}
+
+
+def _order(p):
+    """Український алфавіт: за кодами символів Є, І, Ї, Ґ опинилися б не на місці."""
+    return [[_ABC.get(c, -1) for c in part.lower()] for part in (p.surname, p.name, p.patronymic)]
 EDITABLE = [k for k in review.TITLES if k not in ("rnokpp", "status_badge", "data_status")]
 TITLES = {**review.TITLES, "composition": "Склад", "army": "Служив в армії"}
 
@@ -45,8 +51,8 @@ def field_lengths(request: Request):
 @router.get("/people")
 def people(request: Request):
     with Session(review.engine) as s:
-        rows = s.exec(select(Person).where(Person.is_test == is_test(request)).order_by(Person.surname)).all()
-    return _page(request, "people.html", people=rows)
+        rows = s.exec(select(Person).where(Person.is_test == is_test(request))).all()
+    return _page(request, "people.html", people=sorted(rows, key=_order))
 
 
 @router.get("/people/{pid}")

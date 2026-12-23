@@ -71,6 +71,31 @@ class Change(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class User(SQLModel, table=True):
+    """Користувач програми: нікнейм для історії змін. Доступ задає ALLOWED_EMAILS."""
+    __tablename__ = "app_user"
+    id: int | None = Field(default=None, primary_key=True)
+    email: str = Field(unique=True)
+    nick: str = ""
+
+
+class Firm(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    code: str = ""  # ЄДРПОУ
+    details: str = ""
+
+
+class Official(SQLModel, table=True):
+    """Директор або відповідальний за військовий облік, чинний з дати."""
+    id: int | None = Field(default=None, primary_key=True)
+    firm_id: int = Field(foreign_key="firm.id", index=True)
+    role: str
+    full_name: str
+    position: str = ""
+    since: date
+
+
 class Ref(SQLModel, table=True):
     """Запис довідника."""
     id: int | None = Field(default=None, primary_key=True)

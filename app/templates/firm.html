@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ firm.name }}{% endblock %}
+{% block content %}
+<p><a href="/firms">← Фірми</a></p>
+<form method="post" action="/firms/{{ firm.id }}" class="mb-4">
+  <label class="form-label">Назва</label><input class="form-control mb-2" name="name" value="{{ firm.name }}" required>
+  <label class="form-label">ЄДРПОУ</label><input class="form-control mb-2" name="code" value="{{ firm.code }}" inputmode="numeric">
+  <label class="form-label">Реквізити</label><textarea class="form-control mb-2" name="details" rows="3">{{ firm.details }}</textarea>
+  <button class="btn btn-primary">Зберегти</button>
+</form>
+<h2 class="h5">Відповідальні особи</h2>
+<ul class="list-group mb-3">{% for o in officials %}
+  <li class="list-group-item d-flex justify-content-between gap-2">
+    <div><div class="small text-muted">{{ roles[o.role] }} · з {{ o.since.strftime("%d.%m.%Y") }}{% if o.id in current %} <span class="badge text-bg-success">чинний</span>{% endif %}</div>{{ o.full_name }}{% if o.position %}, {{ o.position }}{% endif %}</div>
+    <form method="post" action="/officials/{{ o.id }}/delete" data-ask><button class="btn btn-sm btn-outline-danger">✕</button></form>
+  </li>{% else %}<li class="list-group-item">Ще нікого не додано</li>{% endfor %}
+</ul>
+<form method="post" action="/firms/{{ firm.id }}/officials">
+  <select class="form-select mb-2" name="role">{% for k, v in roles.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+  <input class="form-control mb-2" name="full_name" placeholder="ПІБ" required>
+  <input class="form-control mb-2" name="position" placeholder="Посада">
+  <label class="form-label">Діє з</label><input class="form-control mb-2" type="date" name="since" required>
+  <button class="btn btn-primary">Додати особу</button>
+</form>
+<script>
+// підтвердження видалення; capture, щоб спрацювати раніше за значок очікування
+addEventListener('submit', e => { if (e.target.matches('[data-ask]') && !confirm('Видалити запис?')) e.preventDefault(); }, true);
+</script>
+{% endblock %}

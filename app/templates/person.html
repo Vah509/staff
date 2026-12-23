@@ -25,7 +25,7 @@
   {% if history.get(f, []) | length > 1 or history.get(f, []) | selectattr("source", "equalto", "manual") | list %}
   <details><summary title="Історія">🕘</summary>
     {% for c in history[f] %}<div class="small border-top py-1">{{ c.date_effective.strftime("%d.%m.%Y") }}: {{ shown(k, c.old) or "—" }} → <strong>{{ shown(k, c.new) or "—" }}</strong>{{ " (лише в історії)" if not c.applied }}<br>
-      {% if c.document_id %}<a href="/documents/{{ c.document_id }}">за документом</a>{% else %}вручну{% if c.note %}: {{ c.note }}{% endif %}{% endif %} · {{ c.author or "невідомо" }} · внесено {{ c.created_at.strftime("%d.%m.%Y") }}</div>{% endfor %}
+      {% if c.document_id %}<a href="/documents/{{ c.document_id }}">за документом</a>{% else %}вручну{% if c.note %}: {{ c.note }}{% endif %}{% endif %} · {{ nick(c.author) if c.author else "невідомо" }} · внесено {{ c.created_at.strftime("%d.%m.%Y") }}</div>{% endfor %}
   </details>{% endif %}{% endmacro %}
 {{ grouped(fields, cell) }}
 {% endfor %}

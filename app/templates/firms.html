@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Фірми{% endblock %}
+{% block content %}
+<h1 class="h4">Фірми</h1>
+<div class="list-group mb-2">{% for f in firms %}<a class="list-group-item list-group-item-action" href="/firms/{{ f.id }}">{{ f.name }}</a>{% endfor %}</div>
+<form method="post" action="/firms" class="input-group mb-4"><input class="form-control" name="name" placeholder="Назва нової фірми" required><button class="btn btn-primary">Додати</button></form>
+<h2 class="h5">Користувачі</h2>
+<p class="small text-muted">Нікнейм показується в історії змін. Права в усіх однакові.</p>
+{% for u in users %}
+<form method="post" action="/users/{{ u.id }}" class="mb-2">
+  <div class="small">{{ u.email }}</div>
+  <div class="input-group"><input class="form-control" name="nickname" value="{{ u.nick }}" placeholder="Нікнейм"><button class="btn btn-outline-primary">Зберегти</button></div>
+</form>
+{% endfor %}
+{% endblock %}
