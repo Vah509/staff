@@ -73,6 +73,7 @@ def _page(request: Request, **extra):
         "msg": "",
         "detail": "",
         "result": None,
+        "bot_ready": bool(os.environ.get("BOT_WORKER_URL", "").strip() and os.environ.get("BOT_SECRET", "").strip()),
         **extra,
     }
     return templates.TemplateResponse(request, "drive.html", ctx)

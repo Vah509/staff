@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Google Диск{% endblock %}
+{% block title %}Налаштування{% endblock %}
 {% block content %}
-  <h1 class="h4 mb-3">Google Диск</h1>
+  <h1 class="h4 mb-3">Налаштування</h1>
+  <h2 class="h5">Google Диск</h2>
   {% set texts = {
     "connected": "Диск підключено.",
     "disconnected": "Диск відключено.",
@@ -28,5 +29,21 @@
   {% if account %}
   <form method="post" action="/drive/setup" class="mb-2"><button class="btn btn-outline-primary">Перевірити та створити папки</button></form>
   <form method="post" action="/drive/disconnect"><button class="btn btn-sm btn-outline-danger">Відключити</button></form>
+  {% endif %}
+
+  <hr class="my-4">
+  <h2 class="h5">Telegram-бот</h2>
+  {% if tg_msg %}<div class="alert alert-success">{{ tg_msg }}</div>{% endif %}
+  {% if tg_error %}<div class="alert alert-danger">{{ tg_error }}</div>{% endif %}
+  {% if not bot_ready %}<div class="alert alert-warning">Спочатку додайте в Railway змінні BOT_WORKER_URL і BOT_SECRET (інструкція: docs/TELEGRAM.md).</div>
+  {% else %}
+  <form method="post" action="/telegram/connect" class="input-group mb-2">
+    <input class="form-control" type="password" name="token" placeholder="Токен від BotFather" required autocomplete="off">
+    <button class="btn btn-outline-primary">Підключити</button>
+  </form>
+  <form method="post" action="/telegram/link" class="input-group">
+    <input class="form-control" name="bot" placeholder="Ім'я бота (…bot)" value="{{ request.session.get('bot', '') }}" required>
+    <button class="btn btn-outline-primary">Прив'язати мій Telegram</button>
+  </form>
   {% endif %}
 {% endblock %}

@@ -9,7 +9,7 @@ import httpx
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import RedirectResponse
 
-from app.drive import get_source
+from app.drive import _page as settings_page, get_source
 from app.firms import nick
 from app.sources.gdrive import DriveAuthError, DriveError
 from app.ui import is_test, templates
@@ -86,10 +86,10 @@ def page(request: Request):
 @router.post("/connect")
 def connect(request: Request, token: str = Form(...)):
     if not _config():
-        return _page(request)
+        return settings_page(request)
     url, secret = _config()
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,256}", secret):
-        return _page(request, error="Пароль зв’язку: від 16 знаків, тільки латинські літери, цифри, «-» та «_».")
+        return settings_page(request, tg_error="Пароль зв’язку: від 16 знаків, тільки латинські літери, цифри, «-» та «_».")
     token = token.strip()
     try:
         bot = telegram(token, "getMe")
@@ -97,21 +97,21 @@ def connect(request: Request, token: str = Form(...)):
         telegram(token, "setWebhook", {"url": url + "/tg", "secret_token": secret,
                                        "allowed_updates": ["message", "callback_query"]})
     except BotError as err:
-        return _page(request, error=str(err))
+        return settings_page(request, tg_error=str(err))
     request.session["bot"] = bot["username"]
-    return _page(request, f"Бота @{bot['username']} підключено.")
+    return settings_page(request, tg_msg=f"Бота @{bot['username']} підключено.")
 
 
 @router.post("/link")
 def link(request: Request, bot: str = Form(...)):
     bot = bot.strip().lstrip("@")
     if not _config() or not re.fullmatch(r"\w{5,32}", bot):
-        return _page(request, error="Вкажіть ім’я бота, наприклад my_staff_bot")
+        return settings_page(request, tg_error="Вкажіть ім’я бота, наприклад my_staff_bot")
     code = secrets.token_urlsafe(12)
     try:
         worker("/api/code", {"code": code, "email": request.session.get("email", "")})
     except BotError as err:
-        return _page(request, error=str(err))
+        return settings_page(request, tg_error=str(err))
     return RedirectResponse(f"https://t.me/{bot}?start={code}", 303)
 
 
