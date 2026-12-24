@@ -11,12 +11,23 @@
   <button class="btn btn-primary w-100">Отримати нові документи</button>
   <div class="form-text">Чекають: {{ waiting|length }}. Потраплять у {{ "тестові" if test else "РОБОЧІ" }} «Вхідні», потім <a href="/review">Розбір</a>.</div>
 </form>
-<h2 class="h5">Файли</h2>
-<ul class="list-group mb-4">{% for f in log %}
-  <li class="list-group-item"><div class="text-break">{{ f.name }}</div>
-    <div class="small text-muted">{{ f.by }} · прийнято {{ f.received }} · {% if f.downloaded %}завантажено {{ f.downloaded }}{% else %}чекає{% endif %}</div></li>
-  {% else %}<li class="list-group-item">Ще нічого не надсилали</li>{% endfor %}
-</ul>
+{% macro row(f, time) %}
+<li class="list-group-item d-flex gap-2 small text-nowrap">
+  <span class="text-truncate flex-grow-1" title="{{ f.name }}">{{ f.name }}</span>
+  <span class="text-muted text-truncate" style="max-width: 30%">{{ f.by }}</span>
+  <span class="text-muted">{{ time[:5] }}{{ time[10:] }}</span>
+</li>
+{% endmacro %}
+{% set queued = log|rejectattr("downloaded")|list %}
+{% set loaded = log|selectattr("downloaded")|list %}
+<div class="mb-4">
+{% for title, items, key, opened in [("Чекають на завантаження", queued, "received", true), ("Завантажено", loaded, "downloaded", false)] %}
+  <details class="border rounded mb-2" name="files"{% if opened %} open{% endif %}>
+    <summary class="p-3 fw-semibold">{{ title }} ({{ items|length }})</summary>
+    <ul class="list-group list-group-flush">{% for f in items %}{{ row(f, f[key]) }}{% else %}<li class="list-group-item small text-muted">Немає файлів</li>{% endfor %}</ul>
+  </details>
+{% endfor %}
+</div>
 <h2 class="h5">Налаштування</h2>
 <form method="post" action="/telegram/connect" class="input-group mb-2">
   <input class="form-control" type="password" name="token" placeholder="Токен від BotFather" required autocomplete="off">

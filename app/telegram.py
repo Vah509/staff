@@ -2,7 +2,7 @@
 import os
 import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -56,6 +56,12 @@ def _time(iso: str | None) -> str:
     return moment.astimezone(ZoneInfo("Europe/Kyiv")).strftime("%d.%m.%Y %H:%M")
 
 
+def _expired(received: str) -> bool:
+    """Незабраний файл Cloudflare видаляє через 30 днів, а запис у журналі лишається."""
+    moment = datetime.fromisoformat(received.replace("Z", "+00:00"))
+    return datetime.now(timezone.utc) - moment > timedelta(days=30)
+
+
 def _page(request: Request, msg: str = "", error: str = ""):
     ctx = {"ready": bool(_config()), "waiting": [], "log": [], "msg": msg, "error": error,
            "bot": "", "test": is_test(request)}
@@ -65,7 +71,8 @@ def _page(request: Request, msg: str = "", error: str = ""):
             ctx["waiting"] = state["files"]
             ctx["log"] = [{**x, "by": nick(x["by"]), "received": _time(x["received"]),
                            "downloaded": _time(x.get("downloaded"))}
-                          for x in sorted(state["log"], key=lambda x: x["received"], reverse=True)]
+                          for x in sorted(state["log"], key=lambda x: x["received"], reverse=True)
+                          if x.get("downloaded") or not _expired(x["received"])]
         except BotError as err:
             ctx["error"] = error or str(err)
     return templates.TemplateResponse(request, "telegram.html", ctx)
